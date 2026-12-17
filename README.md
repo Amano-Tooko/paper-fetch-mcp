@@ -91,6 +91,18 @@ DSH（`profiles/<profile>/cordis.patch.yml`）：
 
 坑位备忘：Windows 的 curl 走 schannel，校园网下证书吊销检查会炸（`CRYPT_E_REVOCATION_OFFLINE`，需 `--ssl-no-revoke`）；Python 的 urllib/OpenSSL 无此问题，本工具不受影响。
 
+## 和类似工具的区别
+
+| | 多源搜索类（如 paper-search-mcp） | Sci-Hub 类 | 本工具 |
+|---|---|---|---|
+| 定位 | 多来源检索 + OA 下载 | 免费全文 | **按 DOI 拿全文** |
+| 覆盖 | arXiv / PubMed / PMC / CORE… | Sci-Hub 镜像 | OA + 机构订阅（Springer）+ arXiv 兜底 |
+| Elsevier / IEEE / Wiley 闭源 | 多数拿不到（ScienceDirect 仍在 TODO） | 能，但不合法、不稳定 | 拿不到 → 明确人工指引 + `page_url` |
+| 合规 | ✅ | ❌ | ✅ |
+
+我们不比"多源搜索"（头部项目已经很强），只做一件事：**机构订阅感知的全文获取**——
+优先 OA，再按校园网 IP 试机构订阅，最后按标题去 arXiv 找预印本；都不行就告诉你卡在哪、给你页面链接。
+
 ## 从源码跑 / 开发
 
 ```bash
