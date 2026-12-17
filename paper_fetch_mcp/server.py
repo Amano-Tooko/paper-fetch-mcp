@@ -83,6 +83,7 @@ class FetchResult(BaseModel):
     source: Optional[str] = Field(default=None, description="unpaywall-oa / springer-direct / direct-url / cache")
     size_kb: int = Field(default=0, description="文件大小KB")
     title: Optional[str] = Field(default=None, description="Unpaywall返回的标题(拿到时)")
+    page_url: Optional[str] = Field(default=None, description="论文页面链接（doi.org/doi）；浏览器打开可用机构权限下载")
     message: str = Field(default="", description="失败原因或人工指引")
 
 
@@ -169,6 +170,56 @@ def _fill_text(res: FetchResult, out: Path):
     r_ = _pdf_to_text(out)
     if r_:
         res.txt_path, res.pages = r_
+
+
+_STOP = {"a", "an", "the", "of", "for", "and", "in", "on", "to", "with", "by", "via",
+         "using", "from", "is", "are", "all", "you", "need", "your", "its"}
+
+
+def _arxiv_by_title(title: str) -> Optional[str]:
+    """按标题在 arXiv 找预印本 PDF（Elsevier 等订阅墙内文章的常见兜底）。"""
+    if not title:
+        return None
+    words = re.findall(r"[A-Za-z][A-Za-z0-9-]*", title)
+    if len(words) < 3:
+        return None
+    want = {w.lower() for w in words if w.lower() not in _STOP}
+    if not want:
+        return None
+    import xml.etree.ElementTree as ET
+    ns = {"a": "http://www.w3.org/2005/Atom"}
+    best = None
+    for k in (4, 3, 2):
+        q = " ".join(words[:k])
+        url = "https://export.arxiv.org/api/query?" + urllib.parse.urlencode(
+            {"search_query": 'ti:"%s"' % q, "max_results": 8})
+        try:
+            body = _http_get(url, timeout=20)
+            if isinstance(body, bytes):
+                body = body.decode("utf-8", "replace")
+            root = ET.fromstring(body)
+            entries = root.findall("a:entry", ns)
+        except Exception:
+            continue
+        for e in entries:
+            t = (e.findtext("a:title", default="", namespaces=ns) or "").strip().replace("\n", " ")
+            aid = e.findtext("a:id", default="", namespaces=ns) or ""
+            if not aid:
+                continue
+            wset = {w.lower() for w in re.findall(r"[A-Za-z][A-Za-z0-9-]*", t)}
+            if not wset:
+                continue
+            score = len(want & wset) / len(want)
+            if score >= 0.5 and (best is None or score > best[0]):
+                best = (score, aid)
+        if best is not None:
+            break
+    if best is None:
+        return None
+    aid = best[1].strip()
+    if "/abs/" in aid:
+        return aid.replace("/abs/", "/pdf/")
+    return aid
 
 
 def _openalex_oa(doi: str) -> Optional[str]:
@@ -278,6 +329,7 @@ def paper_fetch(doi: str, out_dir: str = "", check_only: bool = False,
     doi = doi.strip().replace("https://doi.org/", "").strip()
     if not re.match(r"^10\.\d{4,5}/\S+$", doi):
         return FetchResult(ok=False, message=f"不像合法DOI: {doi!r}(应形如 10.xxxx/xxx)")
+    page_url = "https://doi.org/" + doi
     if not UNPAYWALL_EMAIL:
         return FetchResult(ok=False, message=(
             "未配置 UNPAYWALL_EMAIL 环境变量(Unpaywall API 要求邮箱参数),"
@@ -287,7 +339,8 @@ def paper_fetch(doi: str, out_dir: str = "", check_only: bool = False,
     out = target_dir / f"{_doi_safe(doi)}.pdf"
     if out.exists() and _is_pdf_file(out) and not check_only:
         res = FetchResult(ok=True, path=str(out.resolve()), source="cache",
-                          size_kb=out.stat().st_size // 1024, message="已存在（缓存，未重新下载）")
+                          size_kb=out.stat().st_size // 1024, message="已存在（缓存，未重新下载）",
+                          page_url=page_url)
         if extract_text:
             _fill_text(res, out)
         return res
@@ -311,7 +364,7 @@ def paper_fetch(doi: str, out_dir: str = "", check_only: bool = False,
 
     if check_only:
         extra = f"; OpenAlex OA={oa_alex[:70]}" if oa_alex else ""
-        return FetchResult(ok=False, title=title, message=(
+        return FetchResult(ok=False, title=title, page_url=page_url, message=(
             f"check_only: OA={'有 ' + oa_url[:70] if oa_url else '无'}{extra}; "
             f"直连={note}"))
 
@@ -331,16 +384,27 @@ def paper_fetch(doi: str, out_dir: str = "", check_only: bool = False,
                 source = src
                 break
     except RateLimited as e:
-        return FetchResult(ok=False, title=title, message=str(e))
+        return FetchResult(ok=False, title=title, page_url=page_url, message=str(e))
     if body is None:
-        hint = f"OA无可用版;{note}"
-        return FetchResult(ok=False, title=title, message=hint)
+        # 3) arXiv 按标题找预印本兜底
+        ax = _arxiv_by_title(title or "")
+        if ax:
+            try:
+                body = _try_pdf(ax)
+            except RateLimited as e:
+                return FetchResult(ok=False, title=title, page_url=page_url, message=str(e))
+            if body:
+                source = "arxiv-oa"
+    if body is None:
+        hint = f"OA无可用版;{note}; 页面={page_url}"
+        return FetchResult(ok=False, title=title, page_url=page_url, message=hint)
 
     # 3) 落盘
     target_dir.mkdir(parents=True, exist_ok=True)
     out.write_bytes(body)
     res = FetchResult(ok=True, path=str(out.resolve()), source=source,
                       size_kb=len(body) // 1024, title=title,
+                      page_url=page_url,
                       message=f"已下载自{source}")
     if extract_text:
         _fill_text(res, out)

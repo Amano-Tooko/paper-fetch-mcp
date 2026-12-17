@@ -83,6 +83,46 @@ class TestBasics(unittest.TestCase):
         self.assertEqual(r.total, 2)
         self.assertEqual(r.succeeded, 1)
 
+    def test_arxiv_by_title(self):
+        xml = ('<?xml version="1.0" encoding="UTF-8"?><feed xmlns="http://www.w3.org/2005/Atom">'
+               '<entry><title>Respecting causality is all you need for training physics-informed neural networks</title>'
+               '<id>http://arxiv.org/abs/2203.07404v1</id></entry></feed>').encode()
+        with mock.patch.object(server, "_http_get", return_value=xml):
+            self.assertEqual(
+                server._arxiv_by_title("Respecting causality for training physics-informed neural networks"),
+                "http://arxiv.org/pdf/2203.07404v1")
+
+    def test_failure_has_page_url(self):
+        d = tempfile.mkdtemp()
+        with mock.patch.object(server, "UNPAYWALL_EMAIL", "test@example.com"), \
+                mock.patch.object(server, "_http_get", side_effect=RuntimeError("no net")):
+            r = server.paper_fetch("10.1016/j.cma.2024.116813", out_dir=d, extract_text=False)
+        self.assertFalse(r.ok)
+        self.assertEqual(r.page_url, "https://doi.org/10.1016/j.cma.2024.116813")
+
+    def test_arxiv_fallback(self):
+        d = tempfile.mkdtemp()
+        pdf_data = b"%PDF-1.4\n" + b"x" * 60_000
+        xml = ('<?xml version="1.0" encoding="UTF-8"?><feed xmlns="http://www.w3.org/2005/Atom">'
+               '<entry><title>Respecting causality is all you need for training physics-informed neural networks</title>'
+               '<id>http://arxiv.org/abs/2203.07404v1</id></entry></feed>')
+
+        def fake_http(url, timeout=90, binary=False):
+            if "unpaywall" in url:
+                return json.dumps({"title": "Respecting causality for training physics-informed neural networks"}).encode()
+            if "openalex" in url:
+                return json.dumps({"best_oa_location": {}}).encode()
+            if "arxiv" in url:
+                return xml.encode()
+            return b""
+
+        with mock.patch.object(server, "UNPAYWALL_EMAIL", "test@example.com"), \
+                mock.patch.object(server, "_http_get", side_effect=fake_http), \
+                mock.patch.object(server, "_try_pdf", return_value=pdf_data):
+            r = server.paper_fetch("10.1016/j.cma.2024.116813", out_dir=d, extract_text=False)
+        self.assertTrue(r.ok)
+        self.assertEqual(r.source, "arxiv-oa")
+
 
 if __name__ == "__main__":
     unittest.main()
