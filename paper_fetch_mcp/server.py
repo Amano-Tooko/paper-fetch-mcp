@@ -171,9 +171,54 @@ def _fill_text(res: FetchResult, out: Path):
         res.txt_path, res.pages = r_
 
 
+def _openalex_oa(doi: str) -> Optional[str]:
+    """OpenAlex 按 DOI 查 OA PDF 链接（Quota 友好：一笔一查）。"""
+    try:
+        url = ("https://api.openalex.org/works/https://doi.org/"
+               + urllib.parse.quote(doi, safe="./:-_")
+               + "?mailto=" + urllib.parse.quote(UNPAYWALL_EMAIL or "paper-fetch-mcp@users.noreply.github.com"))
+        meta = json.loads(_http_get(url, timeout=30))
+    except Exception:
+        return None
+    best = meta.get("best_oa_location") or {}
+    return best.get("pdf_url") or best.get("landing_page_url") or (meta.get("open_access") or {}).get("oa_url")
+
+
+def _openalex_search(q: str, limit: int) -> "SearchResult":
+    url = "https://api.openalex.org/works?" + urllib.parse.urlencode({
+        "search": q,
+        "per-page": limit,
+        "mailto": UNPAYWALL_EMAIL or "paper-fetch-mcp@users.noreply.github.com",
+    })
+    try:
+        data = json.loads(_http_get(url, timeout=30))
+    except Exception as e:
+        return SearchResult(ok=False, message=f"OpenAlex 检索失败: {e}")
+    items = []
+    for w in (data.get("results") or []):
+        doi = str(w.get("doi") or "").replace("https://doi.org/", "")
+        names = []
+        for a in (w.get("authorships") or [])[:4]:
+            nm = ((a.get("author") or {}).get("display_name") or "").strip()
+            if nm:
+                names.append(nm)
+        if len(w.get("authorships") or []) > 4:
+            names.append("et al.")
+        venue = (((w.get("primary_location") or {}).get("source") or {}).get("display_name") or "")
+        items.append(SearchItem(
+            title=(w.get("display_name") or ""),
+            doi=doi,
+            year=w.get("publication_year"),
+            venue=venue,
+            authors=", ".join(names),
+        ))
+    return SearchResult(ok=True, items=items)
+
+
 @mcp.tool()
-def paper_search(query: str, limit: int = 5) -> SearchResult:
-    """按关键词搜索论文（Crossref），返回标题 / DOI / 年份 / 期刊 / 作者。
+def paper_search(query: str, limit: int = 5, source: str = "crossref") -> SearchResult:
+    """按关键词搜索论文，返回标题 / DOI / 年份 / 期刊 / 作者。
+    source 可选 "crossref"（默认）或 "openalex"。
     拿到 DOI 后用 paper_fetch 下全文。limit 1-20，默认 5。"""
     q = (query or "").strip()
     if not q:
@@ -182,6 +227,8 @@ def paper_search(query: str, limit: int = 5) -> SearchResult:
         limit = max(1, min(int(limit or 5), 20))
     except Exception:
         limit = 5
+    if str(source or "").strip().lower() == "openalex":
+        return _openalex_search(q, limit)
     url = "https://api.crossref.org/works?" + urllib.parse.urlencode({
         "query.bibliographic": q,
         "rows": limit,
@@ -256,18 +303,27 @@ def paper_fetch(doi: str, out_dir: str = "", check_only: bool = False,
     except Exception:
         pass
 
+    # 1b) OpenAlex 按 DOI 兜底查 OA（Unpaywall 无结果时再查）
+    oa_alex = None if oa_url else _openalex_oa(doi)
+
     prefix = "/".join(doi.split("/")[:1])
     tmpl, note = _PUBLISHERS.get(prefix, (None, f"DOI前缀{prefix}未登记直连通道"))
 
     if check_only:
+        extra = f"; OpenAlex OA={oa_alex[:70]}" if oa_alex else ""
         return FetchResult(ok=False, title=title, message=(
-            f"check_only: OA={'有 ' + oa_url[:70] if oa_url else '无'}; "
+            f"check_only: OA={'有 ' + oa_url[:70] if oa_url else '无'}{extra}; "
             f"直连={note}"))
 
-    # 2) 渠道尝试：OA → 出版社直链
+    # 2) 渠道尝试：Unpaywall OA → OpenAlex OA → 出版社直链
     body, source = None, None
     try:
-        for url, src in [(oa_url, "unpaywall-oa"), (tmpl.format(doi=doi) if tmpl else None, "springer-direct")]:
+        cands = [(oa_url, "unpaywall-oa")]
+        if oa_alex:
+            cands.append((oa_alex, "openalex-oa"))
+        if tmpl:
+            cands.append((tmpl.format(doi=doi), "springer-direct"))
+        for url, src in cands:
             if not url:
                 continue
             body = _try_pdf(url)
@@ -327,6 +383,36 @@ def paper_fetch_url(url: str, name: str = "", out_dir: str = "",
     if extract_text:
         _fill_text(res, out)
     return res
+
+
+class BatchResult(BaseModel):
+    ok: bool = Field(default=True)
+    total: int = Field(default=0)
+    succeeded: int = Field(default=0)
+    results: list[FetchResult] = Field(default_factory=list)
+
+
+@mcp.tool()
+def paper_fetch_many(dois: list[str], out_dir: str = "", extract_text: bool = True) -> BatchResult:
+    """按 DOI 列表批量下载（例如从 WoS / SCI 导出的 DOI 列）。
+    逐条走 paper_fetch（缓存命中直接跳过），单条失败不影响其他；一次最多 200 条。
+    注意：会触发出版社侧限速（每域名 6 次/分钟）与 OpenAlex/Unpaywall 调用额度。
+    """
+    ds = []
+    for d in (dois or []):
+        s = str(d).strip().replace("https://doi.org/", "")
+        if s and s not in ds:
+            ds.append(s)
+    ds = ds[:200]
+    out = []
+    ok = 0
+    for d in ds:
+        r = paper_fetch(d, out_dir=out_dir, extract_text=extract_text)
+        out.append(r)
+        if r.ok:
+            ok += 1
+        time.sleep(0.25)
+    return BatchResult(ok=True, total=len(ds), succeeded=ok, results=out)
 
 
 def main():

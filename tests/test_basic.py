@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Offline basic tests: python -m unittest discover -s tests -v"""
+import json
 import os
 import tempfile
 import unittest
@@ -44,6 +45,43 @@ class TestBasics(unittest.TestCase):
         pdf = Path(d) / "10.1007_s40435-026-02147-5.pdf"
         pdf.write_bytes(b"not a pdf" + b"x" * 60_000)
         self.assertFalse(server._is_pdf_file(pdf))
+
+    def test_openalex_oa(self):
+        fake = json.dumps({"best_oa_location": {"pdf_url": "https://oa.example/x.pdf"}}).encode()
+        with mock.patch.object(server, "_http_get", return_value=fake):
+            self.assertEqual(server._openalex_oa("10.1007/x"), "https://oa.example/x.pdf")
+
+    def test_openalex_oa_empty(self):
+        fake = json.dumps({"best_oa_location": {}}).encode()
+        with mock.patch.object(server, "_http_get", return_value=fake):
+            self.assertIsNone(server._openalex_oa("10.1007/x"))
+
+    def test_fetch_uses_openalex_oa(self):
+        d = tempfile.mkdtemp()
+        pdf_data = b"%PDF-1.4\n" + b"x" * 60_000
+
+        def fake_http(url, timeout=90, binary=False):
+            if "unpaywall" in url:
+                return json.dumps({"title": "T"}).encode()
+            if "openalex" in url:
+                return json.dumps({"best_oa_location": {"pdf_url": "https://oa.example/x.pdf"}}).encode()
+            return b""
+
+        with mock.patch.object(server, "UNPAYWALL_EMAIL", "test@example.com"), \
+                mock.patch.object(server, "_http_get", side_effect=fake_http), \
+                mock.patch.object(server, "_try_pdf", return_value=pdf_data):
+            r = server.paper_fetch("10.1007/s40435-026-02147-5", out_dir=d, extract_text=False)
+        self.assertTrue(r.ok)
+        self.assertEqual(r.source, "openalex-oa")
+
+    def test_fetch_many(self):
+        from paper_fetch_mcp.server import FetchResult
+        seq = [FetchResult(ok=True), FetchResult(ok=False, message="x"), FetchResult(ok=True)]
+        with mock.patch.object(server, "paper_fetch", side_effect=seq), \
+                mock.patch.object(server.time, "sleep"):
+            r = server.paper_fetch_many(["10.1/a", "10.1/b", "10.1/a"])
+        self.assertEqual(r.total, 2)
+        self.assertEqual(r.succeeded, 1)
 
 
 if __name__ == "__main__":

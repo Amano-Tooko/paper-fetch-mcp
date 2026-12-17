@@ -15,9 +15,10 @@
 
 | 工具 | 用途 |
 |---|---|
-| `paper_search(query, limit=5)` | 按关键词搜论文（Crossref）：标题 / DOI / 年份 / 期刊 / 作者 |
-| `paper_fetch(doi, out_dir?, check_only?, extract_text?)` | 按 DOI 下载：Unpaywall OA → 出版社路由 → 落盘 `papers/` →（默认）提取全文 txt |
+| `paper_search(query, limit=5, source="crossref")` | 按关键词搜论文（Crossref 或 OpenAlex）：标题 / DOI / 年份 / 期刊 / 作者 |
+| `paper_fetch(doi, out_dir?, check_only?, extract_text?)` | 按 DOI 下载：Unpaywall OA → OpenAlex OA → 出版社路由 → 落盘 `papers/` →（默认）提取全文 txt |
 | `paper_fetch_url(url, name?, out_dir?, extract_text?)` | 任意直链下载：机构库 / 大学 repository / arxiv 等非 DOI 场景 |
+| `paper_fetch_many(dois, out_dir?, extract_text?)` | 按 DOI 列表批量下载（如 WoS 导出的 DOI 列），逐条走 `paper_fetch`，最多 200 条 |
 
 已经下载过的论文（目标文件存在且是有效 PDF）会直接复用缓存，不重复下载。
 
@@ -67,8 +68,9 @@ DSH（`profiles/<profile>/cordis.patch.yml`）：
 ## 工作原理（三层路由）
 
 1. **OA 优先**：查 [Unpaywall](https://unpaywall.org/)，约一半论文有合法 OA 版，直接下载；
-2. **机构订阅直连**：无 OA 时按出版社路由（如 Springer 走 `link.springer.com/content/pdf/<doi>.pdf`）——出版社按**访问者 IP** 放行，你在自己学校/机构的网络里就自动享有该机构的订阅权限；
-3. **墙格局指引**：Wiley（Cloudflare 挑战）/ IEEE Xplore（PureWall）/ Elsevier（token 直链 + CF）等有反爬墙的出版社会返回明确的人工指引，而不是盲目重试。
+2. **OpenAlex OA 兜底**：Unpaywall 无结果时，按 DOI 查 OpenAlex 的 `best_oa_location.pdf_url`（一次一查，省额度）；
+3. **机构订阅直连**：无 OA 时按出版社路由（如 Springer 走 `link.springer.com/content/pdf/<doi>.pdf`）——出版社按**访问者 IP** 放行，你在自己学校/机构的网络里就自动享有该机构的订阅权限；
+4. **墙格局指引**：Wiley（Cloudflare 挑战）/ IEEE Xplore（PureWall）/ Elsevier（token 直链 + CF）等有反爬墙的出版社会返回明确的人工指引，而不是盲目重试。
 
 下载后自动用 PyMuPDF 提取**全文 txt**（按页标注），AI 直接读 txt 省 token。
 
