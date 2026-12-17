@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "paper-fetch-mcp"
+version = "0.1.0"
+description = "MCP server for AI agents to fetch full-text paper PDFs: Unpaywall OA first, institution-subscription direct download (Springer), per-publisher paywall hints."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Amano-Tooko" }]
+keywords = ["mcp", "paper", "pdf", "research", "unpaywall", "ai-agents"]
+classifiers = [
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering",
+]
+dependencies = ["mcp>=1.0"]
+
+[project.optional-dependencies]
+pdf = ["pymupdf>=1.24"]
+
+[project.urls]
+Homepage = "https://github.com/Amano-Tooko/paper-fetch-mcp"
+Repository = "https://github.com/Amano-Tooko/paper-fetch-mcp"
+Issues = "https://github.com/Amano-Tooko/paper-fetch-mcp/issues"
+
+[project.scripts]
+paper-fetch-mcp = "paper_fetch_mcp.server:main"
+
+[tool.setuptools]
+packages = ["paper_fetch_mcp"]

@@ -1,0 +1,50 @@
+# -*- coding: utf-8 -*-
+"""Offline basic tests: python -m unittest discover -s tests -v"""
+import os
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from paper_fetch_mcp import server
+
+
+class TestBasics(unittest.TestCase):
+    def test_doi_safe(self):
+        self.assertEqual(server._doi_safe("10.1007/S40435-026-02147-5"),
+                         "10.1007_s40435-026-02147-5")
+        self.assertEqual(server._doi_safe("10.1007/a b?c=1"), "10.1007_a_b_c_1")
+
+    def test_invalid_doi(self):
+        r = server.paper_fetch("not-a-doi")
+        self.assertFalse(r.ok)
+        self.assertIn("不像合法DOI", r.message)
+
+    def test_invalid_url(self):
+        r = server.paper_fetch_url("ftp://example.com/x.pdf")
+        self.assertFalse(r.ok)
+        self.assertIn("不像URL", r.message)
+
+    def test_empty_query(self):
+        r = server.paper_search("   ")
+        self.assertFalse(r.ok)
+
+    def test_cache_hit(self):
+        d = tempfile.mkdtemp()
+        pdf = Path(d) / "10.1007_s40435-026-02147-5.pdf"
+        pdf.write_bytes(b"%PDF-1.4\n" + b"x" * 60_000)
+        with mock.patch.object(server, "UNPAYWALL_EMAIL", "test@example.com"):
+            r = server.paper_fetch("10.1007/s40435-026-02147-5", out_dir=d, extract_text=False)
+        self.assertTrue(r.ok)
+        self.assertEqual(r.source, "cache")
+        self.assertEqual(r.path, str(pdf.resolve()))
+
+    def test_cache_ignores_invalid_file(self):
+        d = tempfile.mkdtemp()
+        pdf = Path(d) / "10.1007_s40435-026-02147-5.pdf"
+        pdf.write_bytes(b"not a pdf" + b"x" * 60_000)
+        self.assertFalse(server._is_pdf_file(pdf))
+
+
+if __name__ == "__main__":
+    unittest.main()

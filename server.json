@@ -1,0 +1,22 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Amano-Tooko/paper-fetch-mcp",
+  "description": "MCP server for AI agents to fetch full-text paper PDFs: Unpaywall OA first, institution-subscription direct download, per-publisher paywall hints.",
+  "repository": {
+    "url": "https://github.com/Amano-Tooko/paper-fetch-mcp",
+    "source": "github"
+  },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
+      "identifier": "paper-fetch-mcp",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ],
+  "remotes": []
+}
