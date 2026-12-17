@@ -1,0 +1,25 @@
+# paper-fetch-mcp
+
+> MCP server for AI agents to fetch full-text paper PDFs: Unpaywall/OpenAlex OA → institution IP direct (Springer) → arXiv title fallback.
+
+## Install
+- `pip install paper-fetch-mcp` (or `uvx paper-fetch-mcp`)
+- MCP config: {"mcpServers":{"paper":{"command":"uvx","args":["paper-fetch-mcp"],"env":{"UNPAYWALL_EMAIL":"you@example.com"}}}}
+- Required env: `UNPAYWALL_EMAIL` (any valid email, for the Unpaywall API)
+
+## Tools (4)
+- `paper_search(query, limit=5, source="crossref"|"openalex")` — search papers → title / DOI / year / venue / authors
+- `paper_fetch(doi, out_dir?, check_only?, extract_text?)` — download by DOI: Unpaywall OA → OpenAlex OA → Springer direct → arXiv title fallback; on failure returns `page_url` (doi.org) + guidance
+- `paper_fetch_url(url, name?, out_dir?, extract_text?)` — download a direct PDF link (arXiv / repository)
+- `paper_fetch_many(dois, out_dir?, extract_text?)` — batch up to 200 DOIs (dedup, cache-aware)
+
+## Notes
+- Cache: existing valid PDF is reused (source=cache)
+- Rate limit: 6 requests/min per host, ≥4s gap (protects institutional IP)
+- Output: `txt_path` (page-annotated full text) so agents don't read the PDF directly
+- Does NOT bypass paywalls; Elsevier / IEEE / Wiley closed access returns guidance + page_url
+- Read first: README.md
+
+## Related
+- https://github.com/Amano-Tooko/paper-fetch-mcp
+- https://pypi.org/project/paper-fetch-mcp/
