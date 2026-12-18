@@ -170,6 +170,9 @@ def _fill_text(res: FetchResult, out: Path):
     r_ = _pdf_to_text(out)
     if r_:
         res.txt_path, res.pages = r_
+    else:
+        note = '全文 txt 未提取：没装 PyMuPDF（pip install "paper-fetch-mcp[pdf]"）或该 PDF 没有文本层。'
+        res.message = (res.message + '；' + note) if res.message else note
 
 
 _STOP = {"a", "an", "the", "of", "for", "and", "in", "on", "to", "with", "by", "via",
