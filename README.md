@@ -6,6 +6,7 @@
 [![PyPI](https://img.shields.io/pypi/v/paper-fetch-mcp)](https://pypi.org/project/paper-fetch-mcp/)
 ![Python](https://img.shields.io/badge/python-3.9%2B-blue.svg)
 [![GitHub stars](https://img.shields.io/github/stars/Amano-Tooko/paper-fetch-mcp?style=social)](https://github.com/Amano-Tooko/paper-fetch-mcp/stargazers)
+[![Paper Fetch MCP on mcprush](https://mcprush.com/badge/paper-fetch-mcp/score.svg)](https://mcprush.com/to/paper-fetch-mcp?ref=badge)
 
 **给 AI agent 的论文全文获取能力**——调研链路里「搜到 DOI → 拿到 PDF → 读全文」一步到位。配合任意 MCP 客户端里已有的文献搜索工具使用（也可用自带的 `paper_search`）。
 
