@@ -4,7 +4,14 @@
 
 [中文说明](README.zh-CN.md) · [Synthetic evidence](evidence.example.json) · [MIT](LICENSE)
 
-Search papers and retrieve open-access PDFs over MCP stdio. This checkout defaults to **OA only** and needs no account or email. These instructions describe the local branch. Published packages may differ.
+Search papers and retrieve open-access PDFs over MCP stdio. Version 0.2.0 defaults to **OA only** and needs no account or email.
+
+## Install from PyPI
+
+```sh
+python -m pip install -U "paper-fetch-mcp[pdf]>=0.2.0"
+python -m paper_fetch_mcp
+```
 
 ## Run from this checkout
 

@@ -1,6 +1,4 @@
-# PAPER-OA-01 local delivery
-
-Branch `feat/oa-international-01` from `db3d349`. Local development only. The dispatching conversation owns independent retesting and Quest integration. No release, push, live configuration changes or institutional access.
+# Open-access regression tests for 0.2.0
 
 The four original tools remain registered. Changes cover OA defaults, server-side subscription opt-in, provider failure handling, version and identity evidence, English and Chinese documentation, PMC OA discovery, offline BibTeX, read-only Zotero CSL JSON export search and [synthetic verifier cases](evidence.example.json). Invalid DOI and URL messages retain legacy Chinese substrings after the English error for compatibility.
 

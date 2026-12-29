@@ -2,9 +2,16 @@
 
 [English](README.md) · [脱敏模拟证据](evidence.example.json)
 
-本分支通过 MCP stdio 检索论文和获取开放获取（OA）PDF。默认只走 OA，不需要机构账号或邮箱。已发布版本可能不同。
+通过 MCP stdio 检索论文和获取开放获取（OA）PDF。默认只走 OA，不需要机构账号或邮箱。
 
-## 本地使用
+## 安装与运行
+
+```sh
+python -m pip install -U "paper-fetch-mcp[pdf]>=0.2.0"
+python -m paper_fetch_mcp
+```
+
+## 从源码运行
 
 在仓库根目录执行 `python -m pip install -e ".[pdf]"`，再执行 `python -m paper_fetch_mcp`。也可用 `paper-fetch-mcp` 或 `python server.py`。客户端配置见英文说明，命令填已安装该包的 Python 绝对路径。仅安装 `python -m pip install -e .` 时可检索和下载，缺少解析器时无法核对 PDF 内容或提取正文。
 
