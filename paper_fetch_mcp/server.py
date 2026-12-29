@@ -1,20 +1,5 @@
-# -*- coding: utf-8 -*-
-"""paper-fetch-mcp —— SCI 论文 PDF 获取（Unpaywall OA + 校园网订阅直连）。
-
-治什么：AI 调研链路里"拿论文全文"要靠人肉下载再喂。本 MCP 把验证过的通道
-固化成工具：先查 Unpaywall（OA 版约覆盖一半），没有 OA 再按出版社走
-校园网 IP 直连（2026-10-30 实测：Springer(link.springer.com) 闭源可直下、
-无反爬；Wiley/IEEE/Elsevier 有 Cloudflare/PureWall 反爬，SAGE 网络不通、
-Nature 本刊无订阅——这四类明确报"需人工浏览器"而不是瞎试）。
-
-通道清单（2026-10-30 实测，出口IP教育网）：
-  ✅ Springer   10.1007/*  → link.springer.com/content/pdf/<doi>.pdf 直下
-  ✅ OA         任意DOI     → Unpaywall best_oa_location.url_for_pdf
-  ⚠️ Wiley/IEEE/Elsevier    → 反爬墙，返回人工指引
-  ❌ Nature本刊 10.1038/*  → 校园网无订阅（Buy/Rent页）
-注意：Windows curl 的 schannel 吊销检查在校园网下必炸（CRYPT_E_REVOCATION_OFFLINE），
-本 server 用 python urllib(OpenSSL)，无此坑——别在文档里推荐裸 curl。
-"""
+"""Open-access paper discovery and evidence-aware retrieval."""
+import hashlib
 import json
 import os
 import re
@@ -22,10 +7,13 @@ import time
 import urllib.parse
 import urllib.request
 import collections
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
 
 from pydantic import BaseModel, Field
+
+from .identity import Evidence, compare_doi, compare_title, inspect_pdf, normalize
 
 try:  # mcp >= 2.x (MCPServer)
     from mcp.server.mcpserver import MCPServer as _Server
@@ -36,7 +24,6 @@ mcp = _Server("paper")
 
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36")
-# Unpaywall 要求带邮箱;开源版从环境变量读,未设置时明确报错(不内置默认值)
 UNPAYWALL_EMAIL = os.environ.get("UNPAYWALL_EMAIL", "").strip()
 
 # ── 限速(防滥用/防机构IP被出版社封):每个出版社域名 6次/分钟 + 相邻请求≥4s ──
@@ -54,37 +41,30 @@ def _rate_limit(url: str):
     now = time.time()
     _REQ_LOG[host] = [t for t in _REQ_LOG[host] if now - t < 60]
     if len(_REQ_LOG[host]) >= _RATE_PER_MIN:
-        raise RateLimited(f"{host} 请求过频(>{_RATE_PER_MIN}/分钟):内置限速防机构IP被封,请稍后再试")
+        raise RateLimited(f"{host} exceeded the PDF limit of {_RATE_PER_MIN}/minute. Try later.")
     if _REQ_LOG[host] and now - _REQ_LOG[host][-1] < _RATE_MIN_GAP:
         time.sleep(_RATE_MIN_GAP - (now - _REQ_LOG[host][-1]))
     _REQ_LOG[host].append(time.time())
 
 
-# 出版社路由表：DOI 前缀 → (直链模板 | None, 说明)
-_PUBLISHERS = {
-    "10.1007": ("https://link.springer.com/content/pdf/{doi}.pdf",
-                "Springer直下(校园网订阅)"),
-    "10.1038": (None,
-                "Nature本刊:校园网无订阅(实测只有Buy/Rent页);Nature子刊OA走Unpaywall"),
-    "10.1016": (None, "Elsevier/ScienceDirect:PDF直链带token+CF反爬,需人工浏览器"),
-    "10.1109": (None, "IEEE Xplore:PureWall反爬(HTTP 202空body),需人工浏览器"),
-    "10.1002": (None, "Wiley:Cloudflare交互挑战,需人工浏览器"),
-    "10.1111": (None, "Wiley:Cloudflare交互挑战,需人工浏览器"),
-    "10.1155": (None, "Hindawi(Wiley系OA):一般有OA版,走Unpaywall"),
-    "10.1177": (None, "SAGE:校园网到其Cloudflare节点443不通,需换网络或人工"),
-}
+def _authorized():
+    return os.getenv("PAPER_FETCH_ALLOW_SUBSCRIPTION", "").strip().lower() in {"1", "true"}
 
 
 class FetchResult(BaseModel):
-    ok: bool = Field(description="True=PDF已落盘并通过%PDF头校验")
-    path: Optional[str] = Field(default=None, description="落盘的PDF绝对路径")
-    txt_path: Optional[str] = Field(default=None, description="全文文本路径(extract_text成功时);AI可直接读它省token")
-    pages: Optional[int] = Field(default=None, description="PDF页数(txt提取成功时)")
-    source: Optional[str] = Field(default=None, description="unpaywall-oa / springer-direct / direct-url / cache")
-    size_kb: int = Field(default=0, description="文件大小KB")
-    title: Optional[str] = Field(default=None, description="Unpaywall返回的标题(拿到时)")
-    page_url: Optional[str] = Field(default=None, description="论文页面链接（doi.org/doi）；浏览器打开可用机构权限下载")
-    message: str = Field(default="", description="失败原因或人工指引")
+    ok: bool
+    path: Optional[str] = None
+    txt_path: Optional[str] = None
+    pages: Optional[int] = None
+    source: Optional[str] = None
+    size_kb: int = 0
+    title: Optional[str] = None
+    page_url: Optional[str] = None
+    message: str = ""
+    version: str = "unknown"
+    evidence: Evidence = Field(default_factory=Evidence)
+    attempts: list[str] = Field(default_factory=list)
+    origin: Optional[str] = None
 
 
 class SearchItem(BaseModel):
@@ -171,15 +151,15 @@ def _fill_text(res: FetchResult, out: Path):
     if r_:
         res.txt_path, res.pages = r_
     else:
-        note = '全文 txt 未提取：没装 PyMuPDF（pip install "paper-fetch-mcp[pdf]"）或该 PDF 没有文本层。'
-        res.message = (res.message + '；' + note) if res.message else note
+        note = 'Text unavailable. Install the pdf extra and check for a text layer.'
+        res.message = (res.message + ' ' + note).strip()
 
 
 _STOP = {"a", "an", "the", "of", "for", "and", "in", "on", "to", "with", "by", "via",
          "using", "from", "is", "are", "all", "you", "need", "your", "its"}
 
 
-def _arxiv_by_title(title: str) -> Optional[str]:
+def _arxiv_match(title: str):
     """按标题在 arXiv 找预印本 PDF（Elsevier 等订阅墙内文章的常见兜底）。"""
     if not title:
         return None
@@ -213,41 +193,39 @@ def _arxiv_by_title(title: str) -> Optional[str]:
             if not wset:
                 continue
             score = len(want & wset) / len(want)
-            if score >= 0.5 and (best is None or score > best[0]):
-                best = (score, aid)
+            if compare_title(title, t) == "match" and (best is None or score > best[0]):
+                best = (score, aid, t, e.findtext("{http://arxiv.org/schemas/atom}doi"))
         if best is not None:
             break
     if best is None:
         return None
     aid = best[1].strip()
-    if "/abs/" in aid:
-        return aid.replace("/abs/", "/pdf/")
-    return aid
+    if re.fullmatch(r"https?://arxiv\.org/abs/[\w./-]+", aid):
+        return aid.replace("/abs/", "/pdf/"), best[2], best[3]
+
+
+def _arxiv_by_title(title: str) -> Optional[str]:
+    match = _arxiv_match(title)
+    return match[0] if match else None
 
 
 def _openalex_oa(doi: str) -> Optional[str]:
-    """OpenAlex 按 DOI 查 OA PDF 链接（Quota 友好：一笔一查）。"""
     try:
-        url = ("https://api.openalex.org/works/https://doi.org/"
-               + urllib.parse.quote(doi, safe="./:-_")
-               + "?mailto=" + urllib.parse.quote(UNPAYWALL_EMAIL or "paper-fetch-mcp@users.noreply.github.com"))
-        meta = json.loads(_http_get(url, timeout=30))
+        return _lookup("openalex-oa", doi).url or None
     except Exception:
         return None
-    best = meta.get("best_oa_location") or {}
-    return best.get("pdf_url") or best.get("landing_page_url") or (meta.get("open_access") or {}).get("oa_url")
 
 
 def _openalex_search(q: str, limit: int) -> "SearchResult":
     url = "https://api.openalex.org/works?" + urllib.parse.urlencode({
         "search": q,
         "per-page": limit,
-        "mailto": UNPAYWALL_EMAIL or "paper-fetch-mcp@users.noreply.github.com",
+        **({"mailto": UNPAYWALL_EMAIL} if UNPAYWALL_EMAIL else {}),
     })
     try:
         data = json.loads(_http_get(url, timeout=30))
-    except Exception as e:
-        return SearchResult(ok=False, message=f"OpenAlex 检索失败: {e}")
+    except Exception:
+        return SearchResult(ok=False, message="OpenAlex search failed.")
     items = []
     for w in (data.get("results") or []):
         doi = str(w.get("doi") or "").replace("https://doi.org/", "")
@@ -269,14 +247,10 @@ def _openalex_search(q: str, limit: int) -> "SearchResult":
     return SearchResult(ok=True, items=items)
 
 
-@mcp.tool()
-def paper_search(query: str, limit: int = 5, source: str = "crossref") -> SearchResult:
-    """按关键词搜索论文，返回标题 / DOI / 年份 / 期刊 / 作者。
-    source 可选 "crossref"（默认）或 "openalex"。
-    拿到 DOI 后用 paper_fetch 下全文。limit 1-20，默认 5。"""
+def _search(query, limit, source):
     q = (query or "").strip()
     if not q:
-        return SearchResult(ok=False, message="query 不能为空")
+        return SearchResult(ok=False, message="Enter a non-empty query.")
     try:
         limit = max(1, min(int(limit or 5), 20))
     except Exception:
@@ -287,12 +261,12 @@ def paper_search(query: str, limit: int = 5, source: str = "crossref") -> Search
         "query.bibliographic": q,
         "rows": limit,
         "select": "DOI,title,author,issued,container-title",
-        "mailto": UNPAYWALL_EMAIL or "paper-fetch-mcp@users.noreply.github.com",
+        **({"mailto": UNPAYWALL_EMAIL} if UNPAYWALL_EMAIL else {}),
     })
     try:
         data = json.loads(_http_get(url, timeout=30))
-    except Exception as e:
-        return SearchResult(ok=False, message=f"Crossref 检索失败: {e}")
+    except Exception:
+        return SearchResult(ok=False, message="Crossref search failed.")
     items = []
     for it in ((data.get("message") or {}).get("items") or []):
         titles = it.get("title") or [""]
@@ -316,140 +290,240 @@ def paper_search(query: str, limit: int = 5, source: str = "crossref") -> Search
 
 
 @mcp.tool()
+def paper_search(query: str, limit: int = 5, source: str = "crossref") -> SearchResult:
+    """Search Crossref or OpenAlex for titles, DOIs, years, venues and authors. Limit 1–20."""
+    if not query.strip():
+        return SearchResult(ok=False, message="Enter a non-empty query.")
+    first = source.strip().lower()
+    if first not in ("crossref", "openalex"):
+        return SearchResult(ok=False, message="Choose crossref or openalex.")
+    for provider in (first, "openalex" if first == "crossref" else "crossref"):
+        try:
+            result = _search(query, limit, provider)
+            if result.ok:
+                result.message = f"Results from {provider}."
+                return result
+        except Exception:
+            continue
+    return SearchResult(ok=False, message="Search providers unavailable.")
+
+
+@dataclass
+class Candidate:
+    url: str = ""
+    doi: str = ""
+    title: str = ""
+    version: str = "unknown"
+
+
+def _lookup(source, doi):
+    key = urllib.parse.quote(doi, safe="/")
+    if source == "pmc-oa":
+        if not re.fullmatch(r"10\.\d{4,9}/[\w./();:-]+", doi):
+            return Candidate()
+        query = urllib.parse.urlencode({"query": f'DOI:"{doi}" AND OPEN_ACCESS:Y',
+                                        "format": "json", "resultType": "core"})
+        data = json.loads(_http_get("https://www.ebi.ac.uk/europepmc/webservices/rest/search?" + query, timeout=20))
+        for row in data["resultList"]["result"]:
+            pmcid = row.get("pmcid", "")
+            if row.get("isOpenAccess") == "Y" and row.get("doi") and re.fullmatch(r"PMC\d+", pmcid):
+                return Candidate(f"https://pmc.ncbi.nlm.nih.gov/articles/{pmcid}/pdf/",
+                                 row["doi"], row.get("title") or "")
+        return Candidate()
+    if source == "unpaywall-oa":
+        url = "https://api.unpaywall.org/v2/" + key + "?" + urllib.parse.urlencode({"email": UNPAYWALL_EMAIL})
+    else:
+        url = "https://api.openalex.org/works/https://doi.org/" + key
+    meta = json.loads(_http_get(url, timeout=30))
+    best = meta.get("best_oa_location") or {}
+    access = meta.get("open_access") or {}
+    link = best.get("pdf_url") or best.get("url_for_pdf") or best.get("url") or best.get("landing_page_url")
+    if any(obj.get("is_oa") is False for obj in (meta, best, access)):
+        link = ""
+    elif not link and access.get("is_oa") is True:
+        link = access.get("oa_url")
+        best = {}
+    version = {"publishedVersion": "published", "acceptedVersion": "accepted",
+               "submittedVersion": "preprint"}.get(best.get("version"), "unknown")
+    if (meta.get("type") == "preprint"
+            or doi.startswith("10.48550/arxiv.") or _arxiv_url(link or "")):
+        version = "preprint"
+    return Candidate(link or "", meta.get("doi") or "", meta.get("title") or meta.get("display_name") or "", version)
+
+
+def _arxiv_url(url):
+    return bool(re.fullmatch(r"https?://arxiv\.org/pdf/(?:[a-zA-Z.-]+/)?\d+(?:\.\d+)?(?:v\d+)?(?:\.pdf)?", url))
+
+
+def _valid_url(url):
+    try:
+        u = urllib.parse.urlsplit(url)
+        return u.scheme in ("https", "http") and bool(u.hostname) and u.username is None
+    except ValueError:
+        return False
+
+
+def _cached(out, key, result):
+    if not _is_pdf_file(out):
+        return False
+    side = out.with_suffix(".paper.json")
+    if side.exists():
+        try:
+            record = json.loads(side.read_text("utf8"))
+            if record["key"] != key or hashlib.sha256(out.read_bytes()).hexdigest() != record["sha256"]:
+                return False
+            if record["restricted"] and not _authorized():
+                return False
+            result.origin = record["source"]
+            result.version = record["version"]
+            result.title = record["title"]
+            result.evidence = Evidence(**record["evidence"])
+        except Exception:
+            return False
+    elif key.startswith("url-"):
+        return False
+    return True
+
+
+def _save(out, key, result, data, extract, restricted=False):
+    if out.exists():
+        result.message = "Existing file has different or invalid provenance. Choose another directory or name."
+        return result
+    out.parent.mkdir(parents=True, exist_ok=True)
+    record = dict(key=key, sha256=hashlib.sha256(data).hexdigest(), source=result.source,
+                  title=result.title, version=result.version, restricted=restricted,
+                  evidence=result.evidence.model_dump())
+    out.with_suffix(".paper.json").write_text(json.dumps(record), "utf8")
+    out.write_bytes(data)
+    return _finish(out, result, extract)
+
+
+def _finish(out, result, extract):
+    result.ok = True
+    result.path = str(out.resolve())
+    result.size_kb = out.stat().st_size // 1024
+    result.message = f"PDF available from {result.source}. Content check: {result.evidence.verification}."
+    if extract:
+        _fill_text(result, out)
+    return result
+
+
+@mcp.tool()
 def paper_fetch(doi: str, out_dir: str = "", check_only: bool = False,
-                extract_text: bool = True) -> FetchResult:
-    """按DOI获取论文PDF。优先Unpaywall的OA版(约覆盖一半),无OA再按出版社
-    走校园网IP直连(Springer可直下;Wiley/IEEE/Elsevier有反爬墙会返回人工指引)。
-    搜索DOI用 paper_search 或客户端已有的文献搜索工具,本工具只管下载。
-    已经下载过（目标文件存在且是有效PDF）会直接复用，不重复下载。
-
-    Args:
-        doi: 论文DOI,如 10.1007/s40435-026-02147-5
-        out_dir: 存放目录,默认 <工作区>/papers/
-        check_only: True只查渠道不下载,返回该DOI的可用渠道与指引
-        extract_text: 下载后顺手提取全文txt(AI读论文直接给txt_path,省token)
+                extract_text: bool = True, expected_title: str = "") -> FetchResult:
+    """Fetch by DOI, OA only by default. Supply expected_title for independent comparison.
+    check_only discovers a candidate without downloading. Inspect version and evidence before citing.
+    Subscription fallback requires server opt-in and lawful access.
     """
-    doi = doi.strip().replace("https://doi.org/", "").strip()
-    if not re.match(r"^10\.\d{4,5}/\S+$", doi):
-        return FetchResult(ok=False, message=f"不像合法DOI: {doi!r}(应形如 10.xxxx/xxx)")
-    page_url = "https://doi.org/" + doi
-    if not UNPAYWALL_EMAIL:
-        return FetchResult(ok=False, message=(
-            "未配置 UNPAYWALL_EMAIL 环境变量(Unpaywall API 要求邮箱参数),"
-            "在MCP注册的env里设置后重启"))
+    doi = normalize(doi)
+    if not re.fullmatch(r"10\.\d{4,9}/\S+", doi):
+        return FetchResult(ok=False, message="Invalid DOI (不像合法DOI). Expected 10.xxxx/suffix.")
+    page = "https://doi.org/" + urllib.parse.quote(doi, safe="/")
+    out = (Path(out_dir) if out_dir else Path.cwd() / "papers") / f"{_doi_safe(doi)}.pdf"
+    result = FetchResult(ok=False, page_url=page, evidence=Evidence(requested_doi=doi))
+    if not check_only and _cached(out, doi, result):
+        result.source = "cache"
+        ev = result.evidence
+        if expected_title:
+            ev.expected_title = expected_title
+            ev.title_check = compare_title(expected_title, ev.metadata_title)
+        inspect_pdf(out.read_bytes(), ev, expected_title or result.title)
+        if ev.title_check == "mismatch" or ev.verification == "mismatch":
+            ev.verification = "mismatch"
+            result.message = "Cached paper mismatched. Check the DOI and title."
+            return result
+        return _finish(out, result, extract_text)
 
-    target_dir = Path(out_dir) if out_dir else Path.cwd() / "papers"
-    out = target_dir / f"{_doi_safe(doi)}.pdf"
-    if out.exists() and _is_pdf_file(out) and not check_only:
-        res = FetchResult(ok=True, path=str(out.resolve()), source="cache",
-                          size_kb=out.stat().st_size // 1024, message="已存在（缓存，未重新下载）",
-                          page_url=page_url)
-        if extract_text:
-            _fill_text(res, out)
-        return res
-
-    # 1) Unpaywall 查 OA
-    oa_url, title = None, None
-    try:
-        meta = json.loads(_http_get(
-            f"https://api.unpaywall.org/v2/{doi}?email={UNPAYWALL_EMAIL}", timeout=30))
-        title = meta.get("title")
-        best = meta.get("best_oa_location") or {}
-        oa_url = best.get("url_for_pdf") or best.get("url")
-    except Exception:
-        pass
-
-    # 1b) OpenAlex 按 DOI 兜底查 OA（Unpaywall 无结果时再查）
-    oa_alex = None if oa_url else _openalex_oa(doi)
-
-    prefix = "/".join(doi.split("/")[:1])
-    tmpl, note = _PUBLISHERS.get(prefix, (None, f"DOI前缀{prefix}未登记直连通道"))
-
-    if check_only:
-        extra = f"; OpenAlex OA={oa_alex[:70]}" if oa_alex else ""
-        return FetchResult(ok=False, title=title, page_url=page_url, message=(
-            f"check_only: OA={'有 ' + oa_url[:70] if oa_url else '无'}{extra}; "
-            f"直连={note}"))
-
-    # 2) 渠道尝试：Unpaywall OA → OpenAlex OA → 出版社直链
-    body, source = None, None
-    try:
-        cands = [(oa_url, "unpaywall-oa")]
-        if oa_alex:
-            cands.append((oa_alex, "openalex-oa"))
-        if tmpl:
-            cands.append((tmpl.format(doi=doi), "springer-direct"))
-        for url, src in cands:
-            if not url:
+    reference = expected_title.strip()
+    rejected = None
+    attempts = []
+    sources = ["unpaywall-oa", "openalex-oa", "pmc-oa", "arxiv-oa"]
+    if _authorized() and doi.startswith("10.1007/"):
+        sources.append("springer-direct")
+    for source in sources:
+        if source == "unpaywall-oa" and not UNPAYWALL_EMAIL:
+            attempts.append("unpaywall-oa: skipped (no email)")
+            continue
+        try:
+            if source == "springer-direct":
+                c = Candidate("https://link.springer.com/content/pdf/" + urllib.parse.quote(doi, safe="/") + ".pdf")
+            elif source == "arxiv-oa":
+                match = _arxiv_match(reference)
+                if not match:
+                    attempts.append("arxiv-oa: no close title")
+                    continue
+                c = Candidate(match[0].replace("http:", "https:"), match[2] or "", match[1], "preprint")
+            else:
+                c = _lookup(source, doi)
+            ev = Evidence(requested_doi=doi, expected_title=reference,
+                          metadata_doi=normalize(c.doi), metadata_title=c.title,
+                          doi_check=compare_doi(doi, c.doi), title_check=compare_title(reference, c.title))
+            result = FetchResult(ok=False, page_url=page, source=source, version=c.version,
+                                 evidence=ev, title=c.title or reference or None)
+            if "mismatch" in (ev.doi_check, ev.title_check):
+                ev.verification = "mismatch"
+            else:
+                reference = reference or c.title
+                if not _valid_url(c.url):
+                    attempts.append(source + ": no PDF link")
+                    continue
+                if check_only:
+                    result.attempts = attempts + [source + ": candidate"]
+                    result.message = "Candidate found. PDF not downloaded or verified."
+                    return result
+                data = _try_pdf(c.url)
+                if not data:
+                    attempts.append(source + ": PDF unavailable")
+                    continue
+                inspect_pdf(data, ev, reference)
+            if ev.verification == "mismatch":
+                attempts.append(source + ": mismatch")
+                rejected = result
                 continue
-            body = _try_pdf(url)
-            if body:
-                source = src
-                break
-    except RateLimited as e:
-        return FetchResult(ok=False, title=title, page_url=page_url, message=str(e))
-    if body is None:
-        # 3) arXiv 按标题找预印本兜底
-        ax = _arxiv_by_title(title or "")
-        if ax:
-            try:
-                body = _try_pdf(ax)
-            except RateLimited as e:
-                return FetchResult(ok=False, title=title, page_url=page_url, message=str(e))
-            if body:
-                source = "arxiv-oa"
-    if body is None:
-        hint = f"OA无可用版;{note}; 页面={page_url}"
-        return FetchResult(ok=False, title=title, page_url=page_url, message=hint)
-
-    # 3) 落盘
-    target_dir.mkdir(parents=True, exist_ok=True)
-    out.write_bytes(body)
-    res = FetchResult(ok=True, path=str(out.resolve()), source=source,
-                      size_kb=len(body) // 1024, title=title,
-                      page_url=page_url,
-                      message=f"已下载自{source}")
-    if extract_text:
-        _fill_text(res, out)
-    return res
+        except RateLimited:
+            attempts.append(source + ": rate limited")
+            continue
+        except (OSError, ValueError, TypeError, AttributeError, KeyError, RuntimeError, IndexError):
+            attempts.append(source + ": unavailable")
+            continue
+        result.attempts = attempts + [source + ": downloaded"]
+        return _save(out, doi, result, data, extract_text, source == "springer-direct")
+    result = rejected or result
+    if not rejected:
+        result.source = None
+        result.version = "unknown"
+    result.attempts = attempts
+    result.message = ("Identity mismatch. " if rejected else "") + "No usable PDF. Check page_url for authorized access."
+    return result
 
 
 @mcp.tool()
 def paper_fetch_url(url: str, name: str = "", out_dir: str = "",
-                    extract_text: bool = True) -> FetchResult:
-    """按直链URL下载论文PDF——机构库/大学repository/arxiv等非DOI场景
-    (整合自 piml_fingertip/lit 时代的 fetch_one.py)。DOI论文优先用 paper_fetch。
-
-    Args:
-        url: PDF直链,如 https://arxiv.org/pdf/2203.12752
-        name: 存盘文件名(不含扩展名);默认从URL尾段生成
-        out_dir: 存放目录,默认 <工作区>/papers/
-        extract_text: 下载后顺手提取全文txt
+                    extract_text: bool = True, open_access: bool = False) -> FetchResult:
+    """Fetch an arXiv PDF or a user-confirmed OA link (open_access=True).
+    Other links require server opt-in and lawful authorization. Never supply login credentials.
     """
-    if not url.startswith("http"):
-        return FetchResult(ok=False, message=f"不像URL: {url!r}")
-    target_dir = Path(out_dir) if out_dir else Path.cwd() / "papers"
-    stem = _doi_safe(name) if name else _doi_safe(url.rstrip("/").split("/")[-1])[:80] or "paper"
-    out = target_dir / f"{stem}.pdf"
-    if out.exists() and _is_pdf_file(out):
-        res = FetchResult(ok=True, path=str(out.resolve()), source="cache",
-                          size_kb=out.stat().st_size // 1024, message="已存在（缓存，未重新下载）")
-        if extract_text:
-            _fill_text(res, out)
-        return res
+    if not _valid_url(url):
+        return FetchResult(ok=False, message="Invalid HTTP(S) URL (不像URL).")
+    arxiv = _arxiv_url(url)
+    restricted = not (arxiv or open_access)
+    if restricted and not _authorized():
+        return FetchResult(ok=False, message="OA only. Confirm public access before setting open_access=True.")
+    stem = _doi_safe(name or urllib.parse.urlsplit(url).path.split("/")[-1])[:80] or "paper"
+    out = (Path(out_dir) if out_dir else Path.cwd() / "papers") / f"{stem}.pdf"
+    key = "url-" + hashlib.sha256(url.encode()).hexdigest()
+    result = FetchResult(ok=False, source="direct-url", version="preprint" if arxiv else "unknown")
+    if _cached(out, key, result):
+        result.source = "cache"
+        return _finish(out, result, extract_text)
     try:
-        body = _try_pdf(url)
-    except RateLimited as e:
-        return FetchResult(ok=False, message=str(e))
-    if body is None:
-        return FetchResult(ok=False, message="下载失败或非PDF(检查链接有效性/是否需登录)")
-    target_dir.mkdir(parents=True, exist_ok=True)
-    out.write_bytes(body)
-    res = FetchResult(ok=True, path=str(out.resolve()), source="direct-url",
-                      size_kb=len(body) // 1024, message="已下载(direct-url)")
-    if extract_text:
-        _fill_text(res, out)
-    return res
+        data = _try_pdf(url)
+    except Exception:
+        data = None
+    if not data:
+        return FetchResult(ok=False, message="No usable PDF. Check the URL and access rights.")
+    return _save(out, key, result, data, extract_text, restricted)
+
 
 
 class BatchResult(BaseModel):
@@ -461,25 +535,80 @@ class BatchResult(BaseModel):
 
 @mcp.tool()
 def paper_fetch_many(dois: list[str], out_dir: str = "", extract_text: bool = True) -> BatchResult:
-    """按 DOI 列表批量下载（例如从 WoS / SCI 导出的 DOI 列）。
-    逐条走 paper_fetch（缓存命中直接跳过），单条失败不影响其他；一次最多 200 条。
-    注意：会触发出版社侧限速（每域名 6 次/分钟）与 OpenAlex/Unpaywall 调用额度。
-    """
+    """Fetch up to 200 unique DOIs sequentially using the same access policy as paper_fetch."""
     ds = []
     for d in (dois or []):
-        s = str(d).strip().replace("https://doi.org/", "")
+        s = normalize(d)
         if s and s not in ds:
             ds.append(s)
     ds = ds[:200]
     out = []
     ok = 0
     for d in ds:
-        r = paper_fetch(d, out_dir=out_dir, extract_text=extract_text)
+        try:
+            r = paper_fetch(d, out_dir=out_dir, extract_text=extract_text)
+        except OSError:
+            r = FetchResult(ok=False, message="Cannot access the output directory.")
         out.append(r)
         if r.ok:
             ok += 1
         time.sleep(0.25)
     return BatchResult(ok=True, total=len(ds), succeeded=ok, results=out)
+
+
+class CitationResult(BaseModel):
+    ok: bool
+    bibtex: str = ""
+    message: str = ""
+
+
+@mcp.tool()
+def paper_bibtex(doi: str, title: str, authors: list[str], year: Optional[int] = None,
+                 journal: str = "", preprint: bool = False) -> CitationResult:
+    """Format supplied metadata offline. Use one author per list item and preprint=True for unpublished work."""
+    doi = normalize(doi)
+    if not re.fullmatch(r"10\.\d{4,9}/\S+", doi) or not title.strip():
+        return CitationResult(ok=False, message="A DOI and title are required.")
+
+    def escape(value):
+        special = {"\\": r"\textbackslash{}", "~": r"\textasciitilde{}", "^": r"\textasciicircum{}"}
+        return re.sub(r"[\\{}%&#_$~^]", lambda m: special.get(m[0], "\\" + m[0]), " ".join(value.split()))
+
+    kind = "misc" if preprint or not journal else "article"
+    fields = {"title": title, "author": " and ".join(authors), "year": str(year or ""),
+              "journal": "" if preprint else journal, "note": "Preprint" if preprint else "", "doi": doi}
+    lines = [f"@{kind}{{{_doi_safe(doi)},"]
+    lines.extend(f"  {key} = {{{escape(value)}}}," for key, value in fields.items() if value)
+    return CitationResult(ok=True, bibtex="\n".join(lines + ["}"]))
+
+
+@mcp.tool()
+def paper_zotero(query: str, limit: int = 5) -> SearchResult:
+    """Search a local Zotero CSL JSON export read-only. Requires PAPER_FETCH_ZOTERO_CSL_JSON.
+    Returns bibliographic fields only. No network, attachments or notes.
+    """
+    path = os.getenv("PAPER_FETCH_ZOTERO_CSL_JSON")
+    if not path or not query.strip():
+        return SearchResult(ok=False, message="Set PAPER_FETCH_ZOTERO_CSL_JSON and supply a search term.")
+    try:
+        records = json.loads(Path(path).read_text("utf-8-sig"))
+        if not isinstance(records, list):
+            raise ValueError()
+        items = []
+        for entry in records:
+            title, doi = entry.get("title", ""), entry.get("DOI", "")
+            if query.strip().casefold() not in (title + " " + doi).casefold():
+                continue
+            authors = [a.get("literal") or (a.get("given", "") + " " + a.get("family", "")).strip()
+                       for a in entry.get("author", [])]
+            dates = entry.get("issued", {}).get("date-parts") or [[]]
+            items.append(SearchItem(title=title, doi=doi, authors=", ".join(authors),
+                                    venue=entry.get("container-title", ""), year=dates[0][0] if dates[0] else None))
+            if len(items) >= max(1, min(limit, 20)):
+                break
+        return SearchResult(items=items)
+    except (ValueError, OSError, TypeError, AttributeError, IndexError, KeyError):
+        return SearchResult(ok=False, message="Cannot read the configured CSL JSON export.")
 
 
 def main():

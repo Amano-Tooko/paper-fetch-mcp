@@ -1,0 +1,74 @@
+{
+  "task": "PAPER-OA-01",
+  "mode": "synthetic-offline",
+  "cases": [
+    {
+      "ok": true,
+      "source": "openalex-oa",
+      "version": "published",
+      "evidence": {
+        "requested_doi": "10.1007/mock",
+        "expected_title": "Synthetic control of water pumps",
+        "metadata_doi": "10.1007/mock",
+        "metadata_title": "Synthetic control of water pumps",
+        "doi_check": "match",
+        "title_check": "match",
+        "pdf_doi": "10.1007/mock",
+        "pdf_title": "Synthetic control of water pumps",
+        "pdf_doi_check": "match",
+        "pdf_title_check": "match",
+        "verification": "doi_match"
+      },
+      "attempts": [
+        "unpaywall-oa: skipped (no email)",
+        "openalex-oa: downloaded"
+      ]
+    },
+    {
+      "ok": false,
+      "source": "openalex-oa",
+      "version": "published",
+      "evidence": {
+        "requested_doi": "10.1007/mock",
+        "expected_title": "Synthetic control of water pumps",
+        "metadata_doi": "10.1007/mock",
+        "metadata_title": "Synthetic control of water pumps",
+        "doi_check": "match",
+        "title_check": "match",
+        "pdf_doi": "10.9999/unrelated",
+        "pdf_title": "Synthetic control of water pumps",
+        "pdf_doi_check": "mismatch",
+        "pdf_title_check": "match",
+        "verification": "mismatch"
+      },
+      "attempts": [
+        "unpaywall-oa: skipped (no email)",
+        "openalex-oa: mismatch",
+        "pmc-oa: unavailable",
+        "arxiv-oa: no close title"
+      ]
+    },
+    {
+      "ok": true,
+      "source": "openalex-oa",
+      "version": "published",
+      "evidence": {
+        "requested_doi": "10.1007/mock",
+        "expected_title": "Synthetic control of water pumps",
+        "metadata_doi": "10.1007/mock",
+        "metadata_title": "Synthetic control of water pumps",
+        "doi_check": "match",
+        "title_check": "match",
+        "pdf_doi": "",
+        "pdf_title": "",
+        "pdf_doi_check": "unknown",
+        "pdf_title_check": "unknown",
+        "verification": "unknown"
+      },
+      "attempts": [
+        "unpaywall-oa: skipped (no email)",
+        "openalex-oa: downloaded"
+      ]
+    }
+  ]
+}
