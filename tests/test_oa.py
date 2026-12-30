@@ -145,13 +145,24 @@ class Offline(unittest.TestCase):
     def test_zotero_export(self):
         self.assertFalse(s.paper_zotero("pump").ok)
         file = self.root / "synthetic.json"
-        data = json.dumps([{"title": TITLE, "DOI": DOI, "note": "private"}])
+        data = json.dumps([{"title": "Alpha", "DOI": None, "note": "private"},
+                           {"title": TITLE, "DOI": DOI, "note": "private"}])
         file.write_text(data, "utf8")
         os.environ["PAPER_FETCH_ZOTERO_CSL_JSON"] = str(file)
-        r = s.paper_zotero("pump")
-        self.assertEqual(r.items[0].doi, DOI)
-        self.assertNotIn("private", str(r))
+        for query, title, doi in [("alpha", "Alpha", ""), ("pump", TITLE, DOI), (DOI, TITLE, DOI)]:
+            with self.subTest(query=query):
+                r = s.paper_zotero(query)
+                self.assertTrue(r.ok, r.message)
+                self.assertEqual([(item.title, item.doi) for item in r.items], [(title, doi)])
+                self.assertNotIn("private", str(r))
         self.assertEqual(file.read_text("utf8"), data)
+        self.http.assert_not_called()
+
+    def test_zotero_rejects_non_list_export(self):
+        file = self.root / "synthetic.json"
+        file.write_text(json.dumps({"title": TITLE, "DOI": DOI}), "utf8")
+        os.environ["PAPER_FETCH_ZOTERO_CSL_JSON"] = str(file)
+        self.assertFalse(s.paper_zotero("pump").ok)
         self.http.assert_not_called()
 
     def test_closed_location_and_wrong_cache(self):

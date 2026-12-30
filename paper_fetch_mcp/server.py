@@ -598,7 +598,7 @@ def paper_zotero(query: str, limit: int = 5) -> SearchResult:
             raise ValueError()
         items = []
         for entry in records:
-            title, doi = entry.get("title", ""), entry.get("DOI", "")
+            title, doi = entry.get("title", ""), entry.get("DOI") or ""
             if query.strip().casefold() not in (title + " " + doi).casefold():
                 continue
             authors = [a.get("literal") or (a.get("given", "") + " " + a.get("family", "")).strip()
