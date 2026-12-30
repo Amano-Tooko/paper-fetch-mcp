@@ -31,3 +31,6 @@ paper-fetch-mcp = "paper_fetch_mcp.server:main"
 
 [tool.setuptools]
 packages = ["paper_fetch_mcp"]
+
+[tool.setuptools.package-data]
+paper_fetch_mcp = ["hotspot.css", "hotspot.js"]
