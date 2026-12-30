@@ -1,0 +1,29 @@
+name: Publish Paper Fetch 0.3.1 to MCP Registry
+on:
+  push:
+    branches: ['publish/registry-paper-fetch-031']
+permissions: {}
+jobs:
+  publish:
+    if: github.repository == 'Amano-Tooko/paper-fetch-mcp'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Verify the public release manifest and pinned publisher
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 -o server.json https://raw.githubusercontent.com/Amano-Tooko/paper-fetch-mcp/4e8f29c910590762d5fe6aab02c40f70f6c1f9e8/server.json
+          echo 'f39a51ed025869a43af832393648c75a8aac0ad2190e7db2eb074de9b46d936f  server.json' | sha256sum -c -
+          curl -fsSL --retry 3 -o publisher.tar.gz https://github.com/modelcontextprotocol/registry/releases/download/v1.8.41/mcp-publisher_linux_amd64.tar.gz
+          echo '19c312e8ca959461cdcd66dd64439a0cbfba0ba0ad546faf9ab2b69d66955821  publisher.tar.gz' | sha256sum -c -
+          tar -xzf publisher.tar.gz mcp-publisher
+          ./mcp-publisher validate server.json
+      - name: Publish the verified PyPI release via GitHub OIDC
+        run: |
+          set -euo pipefail
+          ./mcp-publisher login github-oidc
+          ./mcp-publisher publish --skip-existing --retry-timeout 3m server.json
