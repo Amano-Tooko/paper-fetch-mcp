@@ -13,11 +13,11 @@
 ## 从 PyPI 安装
 
 ```sh
-python -m pip install -U "paper-fetch-mcp[pdf]>=0.3.0"
+python -m pip install -U "paper-fetch-mcp[pdf]>=0.3.1"
 python -m paper_fetch_mcp
 ```
 
-0.3.0 在原有六个工具的基础上新增了 `paper_hotspots`。升级后请重启 MCP 客户端。默认只尝试开放获取（OA）全文，无须机构账号或邮箱。
+0.3.1 修复了 Zotero 记录的 DOI 为空时检索中断的问题，保留了包括 `paper_hotspots` 在内的七个工具。升级后请重启 MCP 客户端。默认只尝试开放获取（OA）全文，无须机构账号或邮箱。
 
 ## 从源码运行
 
@@ -48,3 +48,9 @@ python -m paper_fetch_mcp
 `evidence.doi_check` 和 `title_check` 记录来源元数据核对。`pdf_doi_check` 和 `pdf_title_check` 记录 PDF 元数据及首页核对。即使关闭正文导出，也会在解析器可用时核对。`verification` 为 doi_match、title_match、unknown 或 mismatch。明显冲突会拒绝该候选。扫描件或证据不足时可能下载成功但身份未知，引用前请人工核实。
 
 默认保存到 `./papers`，同名 `.paper.json` 记录文件摘要、来源和证据。缓存命中返回 cache，原来源见 origin。旧缓存可能无来源记录，严格隔离时请使用新目录。妥善保管本地证据和全文。详见[测试记录](PAPER-OA-01.md)。
+
+## 感谢贡献者
+
+- [shipidy](https://github.com/shipidy) 修复了 Zotero 中一条记录的 DOI 为空导致后续题名和 DOI 无法检索的问题 [#4](https://github.com/Amano-Tooko/paper-fetch-mcp/pull/4)。
+
+[全部贡献者](https://github.com/Amano-Tooko/paper-fetch-mcp/graphs/contributors) · [参与贡献](https://github.com/Amano-Tooko/paper-fetch-mcp/blob/main/CONTRIBUTING.md)

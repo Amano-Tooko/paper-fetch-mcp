@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "paper-fetch-mcp"
-version = "0.3.0"
+version = "0.3.1"
 description = "Search papers, explore topic and citation patterns, and retrieve open-access PDFs with source and version evidence."
 readme = "README.md"
 requires-python = ">=3.9"

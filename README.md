@@ -15,11 +15,11 @@ Search papers over MCP, click a topic pair to see matching titles, and export DO
 ## Install from PyPI
 
 ```sh
-python -m pip install -U "paper-fetch-mcp[pdf]>=0.3.0"
+python -m pip install -U "paper-fetch-mcp[pdf]>=0.3.1"
 python -m paper_fetch_mcp
 ```
 
-Version 0.3.0 adds `paper_hotspots` to the six existing tools. Restart your MCP client after upgrading. PDF retrieval defaults to open access and needs no account or email.
+Version 0.3.1 fixes Zotero searches when a record has a null DOI. All seven tools, including `paper_hotspots`, remain available. Restart your MCP client after upgrading. PDF retrieval defaults to open access and needs no account or email.
 
 ## Run from this checkout
 
@@ -61,3 +61,9 @@ A successful fetch means a local file passed the PDF header and size (>50,000 by
 Files default to `./papers`. A local `.paper.json` sidecar binds the PDF digest to its source and evidence. Cache hits report `source=cache` and `origin` when known. Legacy DOI files without a sidecar have unknown provenance. Use a fresh directory for strict separation of access modes. Keep sidecars and extracted text private.
 
 Run `python -B -m unittest discover -s tests -v` for offline tests. See [local validation notes](https://github.com/Amano-Tooko/paper-fetch-mcp/blob/main/PAPER-OA-01.md) for smoke tests.
+
+## Thanks to our contributors
+
+- [shipidy](https://github.com/shipidy) fixed title and DOI searches when a Zotero record has a null DOI [#4](https://github.com/Amano-Tooko/paper-fetch-mcp/pull/4).
+
+[All contributors](https://github.com/Amano-Tooko/paper-fetch-mcp/graphs/contributors) · [How to contribute](https://github.com/Amano-Tooko/paper-fetch-mcp/blob/main/CONTRIBUTING.md)
