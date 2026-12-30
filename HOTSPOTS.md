@@ -2,7 +2,7 @@
 
 [中文](HOTSPOTS.zh-CN.md) · [Synthetic works](examples/topics.jsonl) · [Tool arguments](examples/hotspots.json)
 
-The [GitHub version](README.md) includes `paper_hotspots`. For local analysis, run `python -m pip install .` from the repository root. It uses the existing MCP dependency and works without a plotting package, PDF parser, account or cloud service.
+Install `paper_hotspots` with `python -m pip install -U "paper-fetch-mcp>=0.3.0"`. For the included examples, download the [repository](https://github.com/Amano-Tooko/paper-fetch-mcp) and work from its root. It uses the existing MCP dependency and works without a plotting package, PDF parser, account or cloud service.
 
 ## Try the offline report
 

@@ -2,24 +2,24 @@
 
 <!-- mcp-name: io.github.Amano-Tooko/paper-fetch-mcp -->
 
-[中文说明](README.zh-CN.md) · [Topic analysis](HOTSPOTS.md) · [Offline demo](https://github.com/Amano-Tooko/paper-fetch-mcp/raw/refs/heads/main/examples/hotspots-demo.zip) · [Example evidence](evidence.example.json) · [MIT](LICENSE)
+[中文说明](https://github.com/Amano-Tooko/paper-fetch-mcp/blob/main/README.zh-CN.md) · [Topic analysis](https://github.com/Amano-Tooko/paper-fetch-mcp/blob/main/HOTSPOTS.md) · [Offline demo](https://github.com/Amano-Tooko/paper-fetch-mcp/raw/refs/heads/main/examples/hotspots-demo.zip) · [Example evidence](https://github.com/Amano-Tooko/paper-fetch-mcp/blob/main/evidence.example.json) · [MIT](https://github.com/Amano-Tooko/paper-fetch-mcp/blob/main/LICENSE)
 
 Search papers over MCP, click a topic pair to see matching titles, and export DOIs or OpenAlex IDs for your reading list. For the papers you select, look for open-access PDFs, extract text and check the source and version.
 
 **Try it without Python.** [Download the demo](https://github.com/Amano-Tooko/paper-fetch-mcp/raw/refs/heads/main/examples/hotspots-demo.zip), unzip it and open `report.html`. Click the 2 where Solar meets Storage to see both matching titles. All eight records are fictional.
 
-![The Solar and Storage cell opens a list of two matching titles](examples/hotspots-preview.png)
+![The Solar and Storage cell opens a list of two matching titles](https://raw.githubusercontent.com/Amano-Tooko/paper-fetch-mcp/v0.3.0/examples/hotspots-preview.png)
 
 `paper_hotspots` reads local OpenAlex JSONL by default. Optionally, search OpenAlex in batches and resume from a checkpoint. The report shows title co-occurrence, annual shares and citation direction within your sample. A zero count alone cannot establish a research gap.
 
-## Install 0.3.0 from GitHub
+## Install from PyPI
 
 ```sh
-python -m pip install -U "paper-fetch-mcp[pdf] @ https://github.com/Amano-Tooko/paper-fetch-mcp/archive/refs/tags/v0.3.0.zip"
+python -m pip install -U "paper-fetch-mcp[pdf]>=0.3.0"
 python -m paper_fetch_mcp
 ```
 
-Use the GitHub install above for topic analysis. The registry manifest in `server.json` targets the six tools in the 0.2.0 PyPI package. PDF retrieval defaults to open access and needs no account or email.
+Version 0.3.0 adds `paper_hotspots` to the six existing tools. Restart your MCP client after upgrading. PDF retrieval defaults to open access and needs no account or email.
 
 ## Run from this checkout
 
@@ -44,7 +44,7 @@ The optional `pdf` extra enables first-page checks and text extraction. Install 
 
 | Tool | Behavior |
 | --- | --- |
-| `paper_hotspots` | Analyze local records or opt into OpenAlex search. Export an interactive offline report, four CSVs and JSON. Online retrieval defaults to 50 rows with a configurable cap of 10,000 before deduplication. Page budgets and quotas can limit coverage. See [examples and recovery](HOTSPOTS.md). |
+| `paper_hotspots` | Analyze local records or opt into OpenAlex search. Export an interactive offline report, four CSVs and JSON. Online retrieval defaults to 50 rows with a configurable cap of 10,000 before deduplication. Page budgets and quotas can limit coverage. See [examples and recovery](https://github.com/Amano-Tooko/paper-fetch-mcp/blob/main/HOTSPOTS.md). |
 | `paper_search(query, limit=5, source="crossref")` | Search Crossref or OpenAlex, switching on provider failure. Limit 1–20. |
 | `paper_fetch(doi, out_dir="", check_only=False, extract_text=True, expected_title="")` | Try Unpaywall, OpenAlex, PMC OA via Europe PMC and a close arXiv title match. A broken link falls through. Supply an independent title when possible. Check-only returns a candidate with `ok=false` and writes nothing. |
 | `paper_fetch_url(url, name="", out_dir="", extract_text=True, open_access=False)` | Standard arXiv PDF URLs work directly. For other public PDFs, set `open_access=true` only after confirming OA. Arbitrary URLs lack a reference identity. |
@@ -60,4 +60,4 @@ A successful fetch means a local file passed the PDF header and size (>50,000 by
 
 Files default to `./papers`. A local `.paper.json` sidecar binds the PDF digest to its source and evidence. Cache hits report `source=cache` and `origin` when known. Legacy DOI files without a sidecar have unknown provenance. Use a fresh directory for strict separation of access modes. Keep sidecars and extracted text private.
 
-Run `python -B -m unittest discover -s tests -v` for offline tests. See [local validation notes](PAPER-OA-01.md) for smoke tests.
+Run `python -B -m unittest discover -s tests -v` for offline tests. See [local validation notes](https://github.com/Amano-Tooko/paper-fetch-mcp/blob/main/PAPER-OA-01.md) for smoke tests.

@@ -10,14 +10,14 @@
 
 `paper_hotspots` 默认离线读取 OpenAlex JSONL。也可以主动选择在线检索，分批取回题录并从检查点续取。报告展示样本内的题名共现、逐年占比和引用方向。标题中的零命中不足以判断研究空白。
 
-## 安装 GitHub 源码版 0.3.0
+## 从 PyPI 安装
 
 ```sh
-python -m pip install -U "paper-fetch-mcp[pdf] @ https://github.com/Amano-Tooko/paper-fetch-mcp/archive/refs/tags/v0.3.0.zip"
+python -m pip install -U "paper-fetch-mcp[pdf]>=0.3.0"
 python -m paper_fetch_mcp
 ```
 
-使用热点分析请按上面的命令安装。仓库的 `server.json` 指向 PyPI 0.2.0，该版本只包含原有六项工具。默认只尝试开放获取（OA）全文，无须机构账号或邮箱。
+0.3.0 在原有六个工具的基础上新增了 `paper_hotspots`。升级后请重启 MCP 客户端。默认只尝试开放获取（OA）全文，无须机构账号或邮箱。
 
 ## 从源码运行
 

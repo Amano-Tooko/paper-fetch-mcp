@@ -1,18 +1,18 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.Amano-Tooko/paper-fetch-mcp",
-  "description": "Discover open-access paper PDFs with DOI, title and version evidence. Subscription opt-in.",
+  "description": "Search papers, map topics and citations, and check open-access PDFs and their versions.",
   "repository": {
     "url": "https://github.com/Amano-Tooko/paper-fetch-mcp",
     "source": "github"
   },
-  "version": "0.2.0",
+  "version": "0.3.0",
   "packages": [
     {
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "paper-fetch-mcp",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "transport": {
         "type": "stdio"
       }
