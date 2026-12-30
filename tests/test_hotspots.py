@@ -119,7 +119,7 @@ class Hotspots(unittest.TestCase):
     def test_bad_inputs_are_offline(self):
         self.src.write_text("{bad")
         for args in [dict(query="x"), dict(jsonl_path=str(self.src)),
-                     dict(source="openalex", query="x", start_year=2020, end_year=2021, limit=101),
+                     dict(source="openalex", query="x", start_year=2020, end_year=2021, limit=10001),
                      dict(source="openalex", query="x", jsonl_path=str(self.src), start_year=2020, end_year=2021),
                      dict(source="openalex", query="x", start_year=2021, end_year=2020)]:
             self.assertFalse(paper_hotspots(TOPICS, **args).ok)

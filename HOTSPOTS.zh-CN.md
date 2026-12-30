@@ -30,7 +30,14 @@ python -c "import json; from paper_fetch_mcp.hotspots import paper_hotspots; pri
 {"source":"openalex","query":"renewable energy","start_year":2021,"end_year":2024,"limit":50,"topics":{"太阳能":["solar","photovoltaics"],"储能":["battery","energy storage"]}}
 ```
 
-只匿名读取服务端默认顺序的第一页，去重前限 1–100 条。不发送邮箱和密钥，不转入付费模式，不自动重试或追引。遇到 429 请稍后重试或改用离线文件。查看 `scope.available`、`scope.truncated`（null 表示未知）、来源、日期和检索条件。公开检索范围与本地题名匹配不同，截断可能影响各年份占比。
+**匿名分页与续取。** `limit` 表示整个检索任务去重前的题录总上限，默认 50，可设 1–10,000。`page_size` 默认 100，可设 1–100，实际不超过总上限。最后一页多出的题录不保留。检索一万条时建议使用 100。[OpenAlex 分页说明](https://help.openalex.org/api/paging/)规定页码乘每页条数不超过 10,000，建议每页最多 100 条。游标翻到第二页需要密钥，因此这里采用匿名页码分页。
+
+- `page_budget` 限制单次调用页数，默认 5，可设 1–100。例如 `limit=10000, page_size=100, page_budget=5` 首次最多取 500 条。进程内请求启动间隔至少 1.05 秒。不发送邮箱或密钥，不自动重试、付费或追引。[匿名网络共享额度](https://help.openalex.org/api/authentication/)可能提前用尽。遇到 429 请稍后再续取。
+- 若 `resumable=true`，保持关键词、起止年份、总上限和每页条数相同，将最新返回的 `checkpoint` 路径填入 `resume_from` 再调用。允许调整单次页预算和主题词。每次在 `out_dir` 下新建目录，保留旧快照。检查点和同目录文件须一起保留。每页保存成功才请求下一页。进程意外退出时，使用该次检索最后有效的 `openalex-*/checkpoint.json`。各页为 JSONL，正常返回时还会生成合并的 `snapshot`，可作为本地模式的 `jsonl_path` 离线复算。
+- 续取前核对检索格式版本、参数、时效（从首次创建起 24 小时）、各页摘要和已完成的合并文件。校验用于识别意外改动，不能证明文件作者身份。只使用可信检查点。总量变化或整页重复时建议重新检索。总量不变时排序也可能漂移。核对 `scope.available`、`scope.input_rows`、`scope.sample_size` 和累计已接收页数 `scope.pages_fetched`。
+- `ok` 只表示有可用报告。另看 `stop_reason` 和 `truncated`。`exhausted` 表示不同 ID 达到接口报告的总数，`unknown_total` 表示覆盖未知。`limit`、`page_budget`、`rate_limit`、`network_error`、`http_error`、`interrupted`、`invalid_response`、`repeated_page`、`overlap` 和 `inconsistent_total` 均表示未完整取回。已接收页可继续分析，空结果不生成报告。公开检索与本地题名匹配范围不同，排序和截断可能影响各年占比。
+
+执行 `python -B tests/net_stdio_smoke.py` 可通过真实 MCP 传输、模拟来源完成两次分页调用及离线重算。显式添加 `--live` 才会实际匿名查询公开关键词，最多两页，每页两条。
 
 ## 三张图怎样读
 
