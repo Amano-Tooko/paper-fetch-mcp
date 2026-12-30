@@ -1,20 +1,23 @@
-# paper-fetch-mcp 中文说明
+# Paper Fetch MCP
 
-[可选的研究热点分析](HOTSPOTS.zh-CN.md) · 仅限本地 0.3.0 候选分支。使用 `paper_hotspots` 请从此工作树安装。
+[English](README.md) · [热点分析用法](HOTSPOTS.zh-CN.md) · [下载离线示例](https://github.com/Amano-Tooko/paper-fetch-mcp/raw/refs/heads/main/examples/hotspots-demo.zip) · [下载核对示例](evidence.example.json) · [MIT](LICENSE)
 
-公开检索须显式选择，默认 50 条。匿名页码分页支持总上限 10,000 条，允许分次取回并校验断点。详见[检索与续取](HOTSPOTS.zh-CN.md)。
+通过 MCP 检索文献，在题名热图中点选两组关键词，查看同时命中的论文并导出 DOI 或 OpenAlex ID。选好要读的论文后，可以查找开放全文、提取 PDF 文字，核对来源和版本。
 
+**先试一份报告。** [下载示例压缩包](https://github.com/Amano-Tooko/paper-fetch-mcp/raw/refs/heads/main/examples/hotspots-demo.zip)，解压后打开 `report.html`，点击 Solar 和 Storage 交叉处的数字 2，查看对应的两篇题录。示例中的 8 条记录均为虚构，浏览报告无须安装 Python。
 
-[English](README.md) · [脱敏模拟证据](evidence.example.json)
+![示例报告中 Solar 与 Storage 同时命中两篇题名](examples/hotspots-preview.png)
 
-通过 MCP stdio 检索论文和获取开放获取（OA）PDF。默认只走 OA，不需要机构账号或邮箱。
+`paper_hotspots` 默认离线读取 OpenAlex JSONL。也可以主动选择在线检索，分批取回题录并从检查点续取。报告展示样本内的题名共现、逐年占比和引用方向。标题中的零命中不足以判断研究空白。
 
-## 安装与运行
+## 安装 GitHub 源码版 0.3.0
 
 ```sh
-python -m pip install -U "paper-fetch-mcp[pdf]>=0.2.0"
+python -m pip install -U "paper-fetch-mcp[pdf] @ https://github.com/Amano-Tooko/paper-fetch-mcp/archive/refs/tags/v0.3.0.zip"
 python -m paper_fetch_mcp
 ```
+
+使用热点分析请按上面的命令安装。仓库的 `server.json` 指向 PyPI 0.2.0，该版本只包含原有六项工具。默认只尝试开放获取（OA）全文，无须机构账号或邮箱。
 
 ## 从源码运行
 
@@ -30,6 +33,7 @@ python -m paper_fetch_mcp
 
 | 工具 | 用法 |
 | --- | --- |
+| `paper_hotspots` | 用本地题录或主动选择 OpenAlex 检索，生成可离线交互的 HTML、4 份 CSV 和 JSON。在线默认取 50 条，去重前总上限可设为 10,000 条，实际取回量受页数和配额限制。见[示例和续取方法](HOTSPOTS.zh-CN.md)。 |
 | `paper_search` | 按关键词查 Crossref 或 OpenAlex，来源失败时切换。默认 5 条，最多 20 条。 |
 | `paper_fetch` | 按 DOI 依次尝试 Unpaywall、OpenAlex、经 Europe PMC 查询的 PMC OA、arXiv 相近标题预印本。可传 `expected_title` 独立核对。`check_only=true` 仅查候选，不下载，返回 `ok=false`。 |
 | `paper_fetch_url` | 支持标准 arXiv PDF 直链。其他开放链接须确认 OA 后传 `open_access=true`。直接链接无独立身份依据。 |

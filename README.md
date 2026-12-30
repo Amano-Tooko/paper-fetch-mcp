@@ -1,22 +1,25 @@
-# paper-fetch-mcp
-
-[Optional topic analysis](HOTSPOTS.md) · Local 0.3.0 candidate only. Use this checkout for `paper_hotspots`.
-
-Public retrieval is opt-in. The default is 50 rows. Anonymous numbered pages support up to 10,000 rows with a per-call budget and checked resume. See [retrieval and recovery](HOTSPOTS.md).
-
+# Paper Fetch MCP
 
 <!-- mcp-name: io.github.Amano-Tooko/paper-fetch-mcp -->
 
-[中文说明](README.zh-CN.md) · [Synthetic evidence](evidence.example.json) · [MIT](LICENSE)
+[中文说明](README.zh-CN.md) · [Topic analysis](HOTSPOTS.md) · [Offline demo](https://github.com/Amano-Tooko/paper-fetch-mcp/raw/refs/heads/main/examples/hotspots-demo.zip) · [Example evidence](evidence.example.json) · [MIT](LICENSE)
 
-Search papers and retrieve open-access PDFs over MCP stdio. Version 0.2.0 defaults to **OA only** and needs no account or email.
+Search papers over MCP, click a topic pair to see matching titles, and export DOIs or OpenAlex IDs for your reading list. For the papers you select, look for open-access PDFs, extract text and check the source and version.
 
-## Install from PyPI
+**Try it without Python.** [Download the demo](https://github.com/Amano-Tooko/paper-fetch-mcp/raw/refs/heads/main/examples/hotspots-demo.zip), unzip it and open `report.html`. Click the 2 where Solar meets Storage to see both matching titles. All eight records are fictional.
+
+![The Solar and Storage cell opens a list of two matching titles](examples/hotspots-preview.png)
+
+`paper_hotspots` reads local OpenAlex JSONL by default. Optionally, search OpenAlex in batches and resume from a checkpoint. The report shows title co-occurrence, annual shares and citation direction within your sample. A zero count alone cannot establish a research gap.
+
+## Install 0.3.0 from GitHub
 
 ```sh
-python -m pip install -U "paper-fetch-mcp[pdf]>=0.2.0"
+python -m pip install -U "paper-fetch-mcp[pdf] @ https://github.com/Amano-Tooko/paper-fetch-mcp/archive/refs/tags/v0.3.0.zip"
 python -m paper_fetch_mcp
 ```
+
+Use the GitHub install above for topic analysis. The registry manifest in `server.json` targets the six tools in the 0.2.0 PyPI package. PDF retrieval defaults to open access and needs no account or email.
 
 ## Run from this checkout
 
@@ -41,6 +44,7 @@ The optional `pdf` extra enables first-page checks and text extraction. Install 
 
 | Tool | Behavior |
 | --- | --- |
+| `paper_hotspots` | Analyze local records or opt into OpenAlex search. Export an interactive offline report, four CSVs and JSON. Online retrieval defaults to 50 rows with a configurable cap of 10,000 before deduplication. Page budgets and quotas can limit coverage. See [examples and recovery](HOTSPOTS.md). |
 | `paper_search(query, limit=5, source="crossref")` | Search Crossref or OpenAlex, switching on provider failure. Limit 1–20. |
 | `paper_fetch(doi, out_dir="", check_only=False, extract_text=True, expected_title="")` | Try Unpaywall, OpenAlex, PMC OA via Europe PMC and a close arXiv title match. A broken link falls through. Supply an independent title when possible. Check-only returns a candidate with `ok=false` and writes nothing. |
 | `paper_fetch_url(url, name="", out_dir="", extract_text=True, open_access=False)` | Standard arXiv PDF URLs work directly. For other public PDFs, set `open_access=true` only after confirming OA. Arbitrary URLs lack a reference identity. |

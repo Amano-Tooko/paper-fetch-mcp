@@ -2,7 +2,7 @@
 
 [English](HOTSPOTS.md) · [合成题录](examples/topics.jsonl) · [工具参数](examples/hotspots.json)
 
-`paper_hotspots` 是本地 0.3.0 候选功能，包版本仍为 0.2.0。请在独立环境内从本工作树执行 `python -m pip install .`。沿用 MCP 依赖，无须绘图库、PDF 扩展、账号或云服务。
+[GitHub 源码版](README.zh-CN.md)已包含 `paper_hotspots`。只需分析题录时，在仓库根目录执行 `python -m pip install .` 即可。沿用 MCP 依赖，无须绘图库、PDF 扩展、账号或云服务。
 
 ## 打开第一份离线报告
 
@@ -60,4 +60,4 @@ python -c "import json; from paper_fetch_mcp.hotspots import paper_hotspots; pri
 
 ## 复验
 
-执行 `python -B -m unittest discover -s tests -v` 和 `python -B tests/stdio_smoke.py`。后者真实启动 stdio 服务，核对七个入口与合成报告。单测模拟公开查询。已安装本分支且持有指定公开快照时，可运行 `python -B tests/snapshot_check.py JSONL文件路径` 复核该样本。仓库不分发原始快照和本机生成的报告。
+执行 `python -B -m unittest discover -s tests -v` 和 `python -B tests/stdio_smoke.py`。后者真实启动 stdio 服务，核对七个入口与合成报告。单测模拟公开查询。已安装 GitHub 源码版且持有指定公开快照时，可运行 `python -B tests/snapshot_check.py JSONL文件路径` 复核该样本。仓库里的示例报告只包含 8 条合成题录。实测快照和对应报告不随仓库分发。

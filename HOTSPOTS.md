@@ -2,7 +2,7 @@
 
 [中文](HOTSPOTS.zh-CN.md) · [Synthetic works](examples/topics.jsonl) · [Tool arguments](examples/hotspots.json)
 
-This optional tool is in the local 0.3.0 candidate. Package metadata stays at 0.2.0 until release. Install this checkout with `python -m pip install .` in a clean environment. The existing MCP dependency is sufficient. No plotting package, PDF extra, account or cloud service is needed.
+The [GitHub version](README.md) includes `paper_hotspots`. For local analysis, run `python -m pip install .` from the repository root. It uses the existing MCP dependency and works without a plotting package, PDF parser, account or cloud service.
 
 ## Try the offline report
 
@@ -52,4 +52,4 @@ Each call creates a new directory under `out_dir` (default `papers`). Keep repor
 
 ## Verify locally
 
-Run `python -B -m unittest discover -s tests -v` and `python -B tests/stdio_smoke.py`. The latter starts a real stdio server and checks all seven tools and the synthetic report. Public responses are mocked in unit tests. For the separately supplied public regression snapshot, use an installed checkout and `python -B tests/snapshot_check.py PATH_TO_JSONL`. That check is specific to the reference snapshot. No snapshot or generated report is distributed.
+Run `python -B -m unittest discover -s tests -v` and `python -B tests/stdio_smoke.py`. The latter starts a real stdio server and checks all seven tools and the synthetic report. Public responses are mocked in unit tests. For the separately supplied public regression snapshot, use an installed checkout and `python -B tests/snapshot_check.py PATH_TO_JSONL`. That check is specific to the reference snapshot. The example report uses only the eight synthetic works. The research snapshot and its report are excluded.

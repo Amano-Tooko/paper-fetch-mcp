@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "paper-fetch-mcp"
-version = "0.2.0"
-description = "Discover open-access paper PDFs with DOI, title and version evidence. Subscription opt-in."
+version = "0.3.0"
+description = "Search papers, explore topic and citation patterns, and retrieve open-access PDFs with source and version evidence."
 readme = "README.md"
 requires-python = ">=3.9"
 license = { text = "MIT" }
