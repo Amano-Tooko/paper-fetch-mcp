@@ -7,3 +7,4 @@ Use paper_search, paper_fetch, paper_fetch_url and paper_fetch_many. Supply expe
 Only confirm open_access for independently established public PDFs.
 Inspect version and evidence.verification before citing. Unknown means unverified.
 paper_bibtex formats supplied metadata offline. paper_zotero searches a configured local CSL JSON export read-only.
+Candidate checkout only: paper_hotspots analyzes OpenAlex JSONL offline. Never send local input to public search. See HOTSPOTS.md.

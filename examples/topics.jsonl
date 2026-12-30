@@ -1,0 +1,8 @@
+{"id":"W1","title":"Solar panels and energy storage","publication_year":2022,"referenced_works":[]}
+{"id":"W2","title":"Photovoltaics for coastal cities","publication_year":2022,"referenced_works":["W1"]}
+{"id":"W3","title":"Battery design for solar panels","publication_year":2023,"referenced_works":["W1","W2","W2"]}
+{"id":"W4","title":"Urban planning and energy storage","publication_year":2023,"referenced_works":["W3"]}
+{"id":"W5","title":"Battery design for cities","publication_year":2023,"referenced_works":["W1"]}
+{"id":"W6","title":"Energy storage for wind farms","publication_year":2024,"referenced_works":["W4"]}
+{"id":"W7","title":"Urban planning and photovoltaics","publication_year":2024,"referenced_works":["W2","W3"]}
+{"id":"W8","title":"Monitoring offshore wind farms","publication_year":2024}

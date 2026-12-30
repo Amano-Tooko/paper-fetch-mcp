@@ -1,5 +1,8 @@
 # paper-fetch-mcp
 
+[Optional topic analysis](HOTSPOTS.md) · Local 0.3.0 candidate only. Use this checkout for `paper_hotspots`.
+
+
 <!-- mcp-name: io.github.Amano-Tooko/paper-fetch-mcp -->
 
 [中文说明](README.zh-CN.md) · [Synthetic evidence](evidence.example.json) · [MIT](LICENSE)

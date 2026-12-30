@@ -1,0 +1,9 @@
+{
+  "topics": {
+    "Solar": ["solar panels", "photovoltaics"],
+    "Storage": ["energy storage", "battery"],
+    "Cities": ["cities", "urban planning"]
+  },
+  "jsonl_path": "examples/topics.jsonl",
+  "incomplete_years": [2024]
+}

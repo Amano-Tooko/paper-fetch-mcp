@@ -1,5 +1,8 @@
 # paper-fetch-mcp 中文说明
 
+[可选的研究热点分析](HOTSPOTS.zh-CN.md) · 仅限本地 0.3.0 候选分支。使用 `paper_hotspots` 请从此工作树安装。
+
+
 [English](README.md) · [脱敏模拟证据](evidence.example.json)
 
 通过 MCP stdio 检索论文和获取开放获取（OA）PDF。默认只走 OA，不需要机构账号或邮箱。

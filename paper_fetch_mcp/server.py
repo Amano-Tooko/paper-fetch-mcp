@@ -13,6 +13,7 @@ from typing import Optional
 
 from pydantic import BaseModel, Field
 
+from .hotspots import paper_hotspots
 from .identity import Evidence, compare_doi, compare_title, inspect_pdf, normalize
 
 try:  # mcp >= 2.x (MCPServer)
@@ -21,6 +22,7 @@ except ImportError:  # mcp 1.x (FastMCP)
     from mcp.server.fastmcp import FastMCP as _Server
 
 mcp = _Server("paper")
+mcp.tool()(paper_hotspots)
 
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36")
