@@ -1,6 +1,6 @@
 # Paper Fetch MCP
 
-[English](README.md) · [热点分析用法](HOTSPOTS.zh-CN.md) · [下载离线示例](https://github.com/Amano-Tooko/paper-fetch-mcp/raw/refs/heads/main/examples/hotspots-demo.zip) · [下载核对示例](evidence.example.json) · [MIT](LICENSE)
+[English](README.md) · [热点分析用法](HOTSPOTS.zh-CN.md) · [下载离线示例](https://github.com/Amano-Tooko/paper-fetch-mcp/raw/refs/heads/main/examples/hotspots-demo.zip) · [下载核对示例](evidence.example.json) · [MIT](LICENSE) · [贡献指南](https://github.com/Amano-Tooko/paper-fetch-mcp/blob/main/CONTRIBUTING.md#zh) · [认领新手任务](https://github.com/Amano-Tooko/paper-fetch-mcp/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3A%22good+first+issue%22)
 
 通过 MCP 检索文献，在题名热图中点选两组关键词，查看同时命中的论文并导出 DOI 或 OpenAlex ID。选好要读的论文后，可以查找开放全文、提取 PDF 文字，核对来源和版本。
 

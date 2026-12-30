@@ -2,7 +2,7 @@
 
 <!-- mcp-name: io.github.Amano-Tooko/paper-fetch-mcp -->
 
-[中文说明](https://github.com/Amano-Tooko/paper-fetch-mcp/blob/main/README.zh-CN.md) · [Topic analysis](https://github.com/Amano-Tooko/paper-fetch-mcp/blob/main/HOTSPOTS.md) · [Offline demo](https://github.com/Amano-Tooko/paper-fetch-mcp/raw/refs/heads/main/examples/hotspots-demo.zip) · [Example evidence](https://github.com/Amano-Tooko/paper-fetch-mcp/blob/main/evidence.example.json) · [MIT](https://github.com/Amano-Tooko/paper-fetch-mcp/blob/main/LICENSE)
+[中文说明](https://github.com/Amano-Tooko/paper-fetch-mcp/blob/main/README.zh-CN.md) · [Topic analysis](https://github.com/Amano-Tooko/paper-fetch-mcp/blob/main/HOTSPOTS.md) · [Offline demo](https://github.com/Amano-Tooko/paper-fetch-mcp/raw/refs/heads/main/examples/hotspots-demo.zip) · [Example evidence](https://github.com/Amano-Tooko/paper-fetch-mcp/blob/main/evidence.example.json) · [MIT](https://github.com/Amano-Tooko/paper-fetch-mcp/blob/main/LICENSE) · [Contributing](https://github.com/Amano-Tooko/paper-fetch-mcp/blob/main/CONTRIBUTING.md) · [Good first issues](https://github.com/Amano-Tooko/paper-fetch-mcp/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3A%22good+first+issue%22)
 
 Search papers over MCP, click a topic pair to see matching titles, and export DOIs or OpenAlex IDs for your reading list. For the papers you select, look for open-access PDFs, extract text and check the source and version.
 
