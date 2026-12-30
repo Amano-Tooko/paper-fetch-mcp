@@ -2,9 +2,6 @@
 import hashlib
 import json
 import re
-import urllib.error
-import urllib.parse
-import urllib.request
 from collections import Counter, defaultdict
 from datetime import date
 from pathlib import Path
@@ -13,6 +10,7 @@ from typing import Optional
 from pydantic import BaseModel
 
 from .identity import normalize
+from .openalex_pages import retrieve
 from .hotspot_report import write_report
 
 
@@ -24,30 +22,12 @@ class HotspotResult(BaseModel):
     sample_size: int = 0
     truncated: Optional[bool] = None
     citation_status: str = "unavailable"
-
-
-def _public(query, start, end, limit):
-    params = urllib.parse.urlencode({
-        "search": query, "filter": f"publication_year:{start}-{end}",
-        "per-page": limit, "select": "id,doi,title,publication_year,referenced_works",
-    })
-    try:
-        with urllib.request.urlopen("https://api.openalex.org/works?" + params, timeout=25) as response:
-            payload = json.load(response)
-    except urllib.error.HTTPError as exc:
-        if exc.code == 429:
-            raise ValueError("OpenAlex rate limit (429). Retry later or use local JSONL.")
-        raise ValueError(f"OpenAlex HTTP {exc.code}. Use a local snapshot instead.")
-    except (OSError, ValueError):
-        raise ValueError("OpenAlex unavailable or invalid response. Use local JSONL.")
-    if not isinstance(payload, dict) or not isinstance(payload.get("results"), list):
-        raise ValueError("Unexpected OpenAlex results.")
-    rows = payload["results"]
-    meta = payload.get("meta")
-    total = meta.get("count") if isinstance(meta, dict) else None
-    total = total if type(total) is int and total >= len(rows) else None
-    cut = True if len(rows) > limit else (total > len(rows) if total is not None else None)
-    return rows[:limit], total, cut
+    pages_fetched: int = 0
+    stop_reason: str = "local"
+    checkpoint: Optional[str] = None
+    snapshot: Optional[str] = None
+    available: Optional[int] = None
+    resumable: bool = False
 
 
 def _local(path):
@@ -230,36 +210,54 @@ def _analyze(rows, topics, patterns, start, end, incomplete, scope):
 def paper_hotspots(topics: dict[str, list[str]], jsonl_path: str = "", out_dir: str = "",
                    source: str = "local", query: str = "", start_year: Optional[int] = None,
                    end_year: Optional[int] = None, limit: int = 50,
-                   incomplete_years: Optional[list[int]] = None) -> HotspotResult:
+                   incomplete_years: Optional[list[int]] = None, page_budget: int = 5,
+                   page_size: int = 100, resume_from: str = "") -> HotspotResult:
     """Analyze title synonyms, annual sample shares and citing → cited topic flows.
     Map 2–20 topic labels to literal phrases. Default local mode reads OpenAlex JSONL offline.
-    Only source='openalex' sends a public query with both years (one page, 1–100 works).
+    Only source='openalex' sends a public query with both years. Limit is the total raw row cap (1–10000).
+    Fetch up to page_budget pages (1–100) per call. Continue with resume_from=checkpoint and the same
+    query, years, limit and page_size. Use snapshot as local JSONL for offline analysis. Check stop_reason.
     Returns a new local HTML report, JSON and CSVs. Mark partial historical years via incomplete_years.
     """
+    output = {}
     try:
         patterns = _patterns(topics)
         if (start_year is None) != (end_year is None) or (
                 start_year is not None and not 1000 <= start_year <= end_year <= 9999):
             raise ValueError("Supply both four-digit years in ascending order or neither.")
         scope = dict(source=source, query=query, start_year=start_year, end_year=end_year,
-                     limit=None, available=None, truncated=None)
-        if source == "local" and jsonl_path and not query:
+                     limit=None, available=None, truncated=None, pages_fetched=0,
+                     stop_reason="local", page_size=None, page_budget=None)
+        if source == "local" and jsonl_path and not query and not resume_from:
             rows, scope["input_sha256"] = _local(jsonl_path)
         elif source == "openalex" and query.strip() and not jsonl_path and start_year is not None:
-            if not 1 <= limit <= 100 or len(query) > 250:
-                raise ValueError("Use a public query up to 250 characters and a limit of 1–100.")
-            rows, total, cut = _public(query, start_year, end_year, limit)
-            scope.update(limit=limit, available=total, truncated=cut)
+            rows, public_scope, output = retrieve(query, start_year, end_year, limit, page_size,
+                                                  page_budget, resume_from, Path(out_dir or "papers"))
+            scope.update(public_scope)
+            if not rows:
+                return HotspotResult(ok=False, message=_public_note(scope) + " No usable rows.", **output)
         else:
             raise ValueError("Choose local with jsonl_path only, or openalex with query and both years.")
         result = _analyze(rows, topics, patterns, start_year, end_year, incomplete_years or [], scope)
         folder = write_report(result, Path(out_dir or "papers"))
-        note = "Sample only. " + {True: "Truncated OpenAlex results.", False: "One OpenAlex page.",
-                                  None: "Coverage unknown."}[scope["truncated"]]
+        note = _public_note(scope) if output else "Sample only. Coverage unknown."
         return HotspotResult(ok=True, message=note, report=str(folder / "report.html"),
-                             data=str(folder / "data.json"), sample_size=scope["sample_size"], truncated=scope["truncated"],
-                             citation_status=scope["citation_status"])
+                             data=str(folder / "data.json"), sample_size=scope["sample_size"],
+                             citation_status=scope["citation_status"], **output)
     except (OSError, UnicodeError):
-        return HotspotResult(ok=False, message="Cannot read JSONL or write report. Check paths and UTF-8.")
+        if not output:
+            output = dict(stop_reason="file_error")
+        return HotspotResult(ok=False, message="Cannot read or write local files. Check paths and UTF-8.", **output)
     except ValueError as exc:
-        return HotspotResult(ok=False, message=str(exc))
+        if not output:
+            output = dict(stop_reason="invalid_input")
+        return HotspotResult(ok=False, message=str(exc), **output)
+
+
+def _public_note(scope):
+    reason = scope["stop_reason"]
+    if reason == "exhausted":
+        return "All reported OpenAlex rows retrieved. Sample only."
+    if reason == "rate_limit":
+        return "OpenAlex rate limit (429). Wait before resuming or use the local snapshot."
+    return f"Sample only. Retrieval stopped: {reason}. Check coverage before interpreting."

@@ -2,6 +2,8 @@
 
 [Optional topic analysis](HOTSPOTS.md) · Local 0.3.0 candidate only. Use this checkout for `paper_hotspots`.
 
+Public retrieval is opt-in. The default is 50 rows. Anonymous numbered pages support up to 10,000 rows with a per-call budget and checked resume. See [retrieval and recovery](HOTSPOTS.md).
+
 
 <!-- mcp-name: io.github.Amano-Tooko/paper-fetch-mcp -->
 

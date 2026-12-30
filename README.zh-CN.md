@@ -2,6 +2,8 @@
 
 [可选的研究热点分析](HOTSPOTS.zh-CN.md) · 仅限本地 0.3.0 候选分支。使用 `paper_hotspots` 请从此工作树安装。
 
+公开检索须显式选择，默认 50 条。匿名页码分页支持总上限 10,000 条，允许分次取回并校验断点。详见[检索与续取](HOTSPOTS.zh-CN.md)。
+
 
 [English](README.md) · [脱敏模拟证据](evidence.example.json)
 
