@@ -23,6 +23,7 @@
     const item = node("li");
     const title = node("b", work.title);
     title.title = work.title;
+    title.tabIndex=0;
     const link = node("a", (work.doi || work.id) + " ↗");
     link.href = work.doi ?
       "https://doi.org/" + work.doi.split("/").map(encodeURIComponent).join("/") :
@@ -35,14 +36,29 @@
   function matches(i,j) {
     const box = $("#matches");
     const a = labels[i], b = labels[j];
-    const selected = papers.filter(p => p.tags.includes(a) && p.tags.includes(b));
-    const count = selected.length;
+    const hits = papers.filter(p => p.tags.includes(a) && p.tags.includes(b));
+    let selected = hits, count = hits.length;
     const pageSize = 3;
     box.replaceChildren(node("div", fmt(count) + tr(" matching works"," 篇匹配文献"), "eyebrow"),
         node("h3", i === j ? a : a + "  ×  " + b));
     if (!count) {
       box.append(node("p", tr("No matching titles in this sample.", "这批题录中没有匹配的标题。")));
       return;
+    }
+    if (count > 3) {
+      const filter = node("input");
+      filter.type="search";
+      filter.placeholder=tr("Filter by title, year or DOI","输入题名、年份或 DOI 筛选");
+      filter.setAttribute("aria-label", filter.placeholder);
+      filter.autocomplete="off";
+      filter.addEventListener("input",()=>{
+        const needle=filter.value.trim().toLowerCase();
+        selected=hits.filter(work=>[work.title,work.doi,work.year,work.id]
+          .some(value=>String(value || "").toLowerCase().includes(needle)));
+        count=selected.length;
+        show(0);
+      });
+      box.append(filter);
     }
     const list = node("ol");
     const controls = node("div",null,"pager");
@@ -60,7 +76,7 @@
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     });
-    save.title=tr("Save DOI or OpenAlex ID for all matching papers","保存所有命中文献的 DOI 或 OpenAlex ID");
+    save.title=tr("Save DOI or OpenAlex ID for filtered papers","保存筛选结果中的 DOI 或 OpenAlex ID");
     controls.append(status,save,back,next);
     box.append(list,controls);
     function show(n) {
@@ -68,6 +84,8 @@
       const start = n * pageSize, end = Math.min(count,start + pageSize);
       list.replaceChildren(...selected.slice(start,end).map(paperRow));
       status.textContent = (start+1) + "–" + end + " / " + fmt(count);
+      if(!count) status.textContent=tr("No matches","未找到");
+      save.disabled = !count;
       back.disabled = page === 0;
       next.disabled = end === count;
     }

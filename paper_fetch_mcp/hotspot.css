@@ -73,7 +73,7 @@ td{padding:0}
 .c0{background:#f3f6f5;color:#667e81}
 .c1{background:#e2f3ed}.c2{background:#bfebdc}.c3{background:#8ad8be}.c4{background:#58baa0}
 .c5,.c6,.c7{color:white}
-.c5{background:#148172}.c6{background:#09675c}.c7{background:#06463e}
+.c5{background:#127869}.c6{background:#09675c}.c7{background:#06463e}
 #flow .c1{background:#e4eefa}#flow .c2{background:#caddf5}#flow .c3{background:#a9cdef}
 #flow .c4{background:#83b6e3}#flow .c5{background:#306da4}#flow .c6{background:#224e82}#flow .c7{background:#183962}
 .legend{gap:9px;font-size:12px;color:var(--muted);justify-content:flex-end;margin:12px 5px}
@@ -85,12 +85,13 @@ td{padding:0}
 .reader ol{list-style:none;padding:0}
 .reader li{padding:10px 0;border-top:1px solid var(--line);color:var(--ink)}
 .reader li b{font-weight:550;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
-.reader li b:hover,.reader li:focus-within b{display:block}
-.reader li b.expanded{display:block}
+.reader li b:focus,.reader li:focus-within b{display:block}
+.reader input{border:1px solid #cadad6;border-radius:7px;padding:8px 12px;color:var(--ink);background:#fff;font:inherit;font-size:14px;min-width:0}
+.reader input::placeholder{color:#607578}
 .reader li a,.reader li small{font-size:12px}
 .reader li small{color:#50636a;font-weight:600;margin-right:10px}
 .pager{font-size:13px;gap:8px;color:var(--muted);margin-top:auto}
-.pager button{min-width:35px;padding:3px 8px}
+.pager button{min-width:39px;min-height:34px;padding:3px 8px}
 .pager button:disabled{opacity:.38;cursor:default}
 .pager span{margin-right:auto}
 #directions strong{font-size:26px;line-height:1.3;display:block}
@@ -127,7 +128,8 @@ ul{padding-left:22px}li b{margin-right:4px}
 .facts dt{color:var(--muted);flex-shrink:0;max-width:55%}.facts dd{text-align:right}
 footer{font:600 14px/1.6 Arial;color:var(--muted);margin:25px 0 55px}footer span{font-weight:400}
 [hidden],body:not(.ready) .enhanced,body:not(.ready) #print{display:none}
-body:not(.ready) .split{display:block}
+body:not(.ready) .split,#s3 .split:not(:has(#flow)){display:block}
+#s3 .split:not(:has(#flow)) :is(.reader,.legend){display:none}
 @media(max-width:950px){
   .split{grid-template-columns:minmax(0,1fr);gap:16px}
   .spark{width:26%}.hero{gap:17px}
@@ -151,6 +153,7 @@ body:not(.ready) .split{display:block}
   h1{margin:10px 0 20px;font-size:26px}
   .facts{display:block;font-size:13px}p{font-size:13px}
   .split{margin-top:14px;gap:5px}.legend{margin:8px 4px}
+  .pager{flex-wrap:wrap;gap:5px}.pager button{min-height:40px}.reader input{font-size:16px}
   .reader{padding:15px;gap:8px}.reader h3{font-size:16px}
   table{border-spacing:4px;font-size:12px}
   th{min-width:48px;max-width:90px;padding:5px 2px}
@@ -172,7 +175,7 @@ body:not(.ready) .split{display:block}
   .cell{min-height:23px}
   .scroll,.chart{max-height:none;overflow:visible}
   .columns{min-width:0!important;gap:1px}.columns small,.columns button span{font-size:8px}
-  .reader li{padding:5px;font-size:12px}
+  .reader li{padding:5px;font-size:12px}.reader input:placeholder-shown{display:none}
   .reader li b{display:block}
   .chart.long{overflow:hidden}.long .columns{display:none}
   .files{display:none}

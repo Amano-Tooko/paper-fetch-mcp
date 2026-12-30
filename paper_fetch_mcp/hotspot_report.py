@@ -115,6 +115,8 @@ def _scope(data, tr):
         "invalid_response": ("Invalid response", "返回格式异常"),
         "repeated_page": ("Page repeated", "返回重复页"),
         "inconsistent_total": ("Total changed", "总数发生变化"),
+        "unknown_total": ("Unknown total", "接口未报告总数"),
+        "overlap": ("Page overlap", "各页存在重复记录"),
         "interrupted": ("Interrupted", "检索中断"),
     }
     status = {True: tr("Truncated sample", "部分结果"), False: tr("Complete query", "本次检索已取完"),
@@ -154,7 +156,7 @@ def render(data):
              (tr("Works with OpenAlex ID", "有 OpenAlex 标识"), fmt(s["openalex_ids"]))]
     if s.get("input_sha256"):
         trace.append(("SHA-256", s["input_sha256"]))
-    else:
+    if s["source"] == "openalex":
         trace.extend([(tr("Record limit", "记录上限"), fmt(s.get("limit"))),
                       (tr("Page size", "每页记录上限"), fmt(s.get("page_size")))])
     info = "".join(f'<div><dt>{k}</dt><dd>{esc(v)}</dd></div>' for k,v in trace)
@@ -215,7 +217,7 @@ def render(data):
 <div class="legend blue">{tr("Fewer","少")}<i></i>{tr("More","多")} · {tr("Log scale","对数色阶")}</div></div>
 <aside id="directions" class="reader enhanced" aria-live="polite"></aside></div>
 <p class="footnote">{tr("Only distinct directed pairs within this sample count. Papers with multiple topics can contribute to several cells. Missing references can lower counts.",
-"仅统计去重后的样本内有向引用，排除论文自引自身。多标签论文可能计入多格，不能直接相加。缺失参考文献会导致低估。")}</p></section>
+"仅统计去重后的样本内有向引用，排除指向自身的记录。多标签论文可能计入多格，不能直接相加。缺失参考文献会导致低估。")}</p></section>
 <section id="s4" class="panel"><div class="heading"><h2><span>04</span>{tr("Data and scope","数据与统计口径")}</h2></div>
 <p>{tr("Records are merged by DOI or OpenAlex ID. Title matching ignores case. Each work counts once per topic. Undated records are excluded from trends. Neither low counts nor changes establish a research gap.",
 "以 DOI 或 OpenAlex ID 合并重复项。标题匹配忽略大小写，同篇同主题只计一次。无年份记录不进趋势图。样本中的低频或增幅无法证明研究空白。")}</p>

@@ -12,7 +12,7 @@ From the checkout root, pass [these arguments](examples/hotspots.json) to `paper
 python -c "import json; from paper_fetch_mcp.hotspots import paper_hotspots; print(paper_hotspots(**json.load(open('examples/hotspots.json'))))"
 ```
 
-Open the returned `report` path in a browser. The HTML has inline styles and no scripts or remote resources. Keep its sibling files for the download links. The example has eight synthetic works and eight unique internal edges. Solar cites Storage three times and Storage cites Solar four times. The IDs are fictional.
+Open the returned `report` path in a browser. The HTML embeds styles, the matched records and one hash-pinned local script. It makes no automatic network requests. Only following a paper link opens an external site. Review the query and matched titles before sharing the HTML itself. Keep its sibling files for the download links. The example has eight synthetic works and eight unique internal edges. Solar cites Storage three times and Storage cites Solar four times. The IDs are fictional.
 
 **Local input.** Default `source="local"` reads UTF-8 JSONL, one OpenAlex work per line. Supply `jsonl_path` and omit `query`. This mode makes no network requests. Input should fit in memory. Each work needs a W-number (short or OpenAlex URL) or DOI. Supported fields are `id`, `doi`, `title` (fallback `display_name`), `publication_year` (or `year`) and `referenced_works` (or `refs`, a list of OpenAlex work IDs). Optional `roles` containing ref or citer indicate a citation-expanded sample. Other expansion or truncation may be undetectable. Supply both inclusive year bounds to filter out undated and out-of-range works.
 
@@ -31,9 +31,18 @@ Open the returned `report` path in a browser. The HTML has inline styles and no 
 
 Run `python -B tests/net_stdio_smoke.py` for two real MCP calls with synthetic provider responses, then offline replay. Adding `--live` explicitly enables up to two anonymous public requests of two works each.
 
+## Explore the report
+
+Set an optional `report_title` of up to 160 characters and `report_language` of `auto`, `zh` or `en`. Auto uses Chinese when the heading or topic labels contain Han characters. Both options stay local. Paper titles retain their original language.
+
+- Select a heatmap cell to browse the matching papers. For more than three papers, filter by title, year, DOI or OpenAlex ID. Save IDs exports all filtered matches across pages.
+- Change topic, counts, shares or time window on the bar chart. It starts with the last 12 years in the sample or fewer. Stripes denote known incomplete years.
+- Select a citation cell to compare both directions, scaled to the larger count.
+- Without scripts the matrices and annual table remain readable. Keep the sibling CSV and JSON files next to the HTML for downloads.
+
 ## Interpret the charts
 
-- **Co-occurrence.** Supply 2–20 topic labels with 1–30 literal title phrases each. Matching folds case and whitespace, checks ASCII word boundaries and allows unsegmented CJK text. Add spelling and plural variants explicitly. A work counts once per matching topic, including overlapping topics. Diagonals count matching works. Example papers are the newest three matches per topic with year and DOI or OpenAlex ID. Check the full text before drawing substantive conclusions.
+- **Co-occurrence.** Supply 2–20 topic labels with 1–30 literal title phrases each. Matching folds case and whitespace, checks ASCII word boundaries and allows unsegmented CJK text. Add spelling and plural variants explicitly. A work counts once per matching topic, including overlapping topics. Diagonals count matching works. Matches list three papers per page, newest first, with year and DOI or OpenAlex ID. Check the full text before drawing substantive conclusions.
 - **Annual shares.** Hits divided by all retained works in that year, including untitled works. Zero denominator gives a blank share. Years with fewer than 30 works and cells below five hits are flagged. Pass historical partial years in `incomplete_years`. Current and future years are flagged automatically. Without a year filter, undated works enter matrices only. The sample cannot establish field-wide change or research gaps.
 - **Directed flows.** Rows cite columns. Every unique internal citing → cited work pair counts once per ordered pair of labels. Diagonal means within-topic. Off-diagonal means cross-topic. Overlap can make cell totals exceed edge totals. Self-links and external targets are excluded. Missing lists differ from explicit empty lists. Without usable reference lists or target IDs the matrix is unavailable (null). Partial coverage can undercount edges. An observed list may itself be incomplete.
 

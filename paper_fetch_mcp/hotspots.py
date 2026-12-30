@@ -211,21 +211,26 @@ def paper_hotspots(topics: dict[str, list[str]], jsonl_path: str = "", out_dir: 
                    source: str = "local", query: str = "", start_year: Optional[int] = None,
                    end_year: Optional[int] = None, limit: int = 50,
                    incomplete_years: Optional[list[int]] = None, page_budget: int = 5,
-                   page_size: int = 100, resume_from: str = "") -> HotspotResult:
+                   page_size: int = 100, resume_from: str = "",
+                   report_title: str = "", report_language: str = "auto") -> HotspotResult:
     """Analyze title synonyms, annual sample shares and citing → cited topic flows.
     Map 2–20 topic labels to literal phrases. Default local mode reads OpenAlex JSONL offline.
     Only source='openalex' sends a public query with both years. Limit is the total raw row cap (1–10000).
     Fetch up to page_budget pages (1–100) per call. Continue with resume_from=checkpoint and the same
     query, years, limit and page_size. Use snapshot as local JSONL for offline analysis. Check stop_reason.
+    Optional local report_title and report_language (auto/zh/en) are never sent to OpenAlex.
     Returns a new local HTML report, JSON and CSVs. Mark partial historical years via incomplete_years.
     """
     output = {}
     try:
+        if report_language not in ("auto", "zh", "en") or len(report_title) > 160:
+            raise ValueError("Use report_language auto, zh or en and a title of at most 160 characters.")
         patterns = _patterns(topics)
         if (start_year is None) != (end_year is None) or (
                 start_year is not None and not 1000 <= start_year <= end_year <= 9999):
             raise ValueError("Supply both four-digit years in ascending order or neither.")
-        scope = dict(source=source, query=query, start_year=start_year, end_year=end_year,
+        scope = dict(report_title=report_title.strip(), report_language=report_language,
+                     source=source, query=query, start_year=start_year, end_year=end_year,
                      limit=None, available=None, truncated=None, pages_fetched=0,
                      stop_reason="local", page_size=None, page_budget=None)
         if source == "local" and jsonl_path and not query and not resume_from:
